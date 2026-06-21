@@ -65,7 +65,7 @@ MODEL_ID = os.environ.get("MODEL_ID", "Qwen/Qwen2-Audio-7B-Instruct")
 
 TRAIN_CONFIG = os.environ.get(
     "TRAIN_CONFIG",
-    str(WORK / "code" / "train_datasets.json"),
+    str(WORK / "code" / "emote" / "train_datasets.json"),
 )
 
 # Example eval_datasets.json:
@@ -79,7 +79,7 @@ TRAIN_CONFIG = os.environ.get(
 # ]
 EVAL_CONFIG = os.environ.get(
     "EVAL_CONFIG",
-    str(WORK / "code" / "eval_datasets.json"),
+    str(WORK / "code" / "emote" / "eval_datasets.json"),
 )
 
 OUTPUT_DIR = os.environ.get(
