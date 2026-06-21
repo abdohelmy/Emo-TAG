@@ -1,0 +1,17 @@
+[
+  {
+    "name": "MELD-dev",
+    "jsonl_path": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/meld_devset/meld_hybrid_pause_aware_audio_timeline.jsonl",
+    "audio_root": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets"
+  },
+    {
+    "name": "MELD-test",
+    "jsonl_path": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/meld_test/MELD_test.jsonl",
+    "audio_root": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/meld_test"
+  },
+  {
+    "name": "IEMOCAP-test",
+    "jsonl_path": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/iemocap_test/iemocap_test.jsonl",
+    "audio_root": "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/iemocap_test"
+  }
+]

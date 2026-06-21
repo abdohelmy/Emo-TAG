@@ -1,0 +1,26 @@
+[
+  {
+    "name": "IEMOCAP",
+    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_final_Gold/iemocap_train_GOLD_tone.jsonl",
+    "audio_root": "/scratch/project_465002706/abdelram/data"
+  }
+  ,
+  {
+    "name": "MELD",
+    "jsonl_path": "/scratch/project_465002706/abdelram/data//MELD_GOLD_train_final_tone_batch/meld_hybrid_pause_aware_audio_timeline.jsonl",
+    "audio_root": "/scratch/project_465002706/abdelram/data"
+  }
+  ,
+  {
+    "name": "MAFW",
+    "jsonl_path": "/scratch/project_465002706/abdelram/data/MAFW_GOLD/mafw_train_audio_timeline_qwen_wer.jsonl",
+    "audio_root": "/scratch/project_465002706/abdelram/data"  
+  }
+  ,
+  {
+    "name": "DFEW",
+    "jsonl_path": "/scratch/project_465002706/abdelram/data/DFEW_GOLD/dfew_train_audio_timeline_qwen_wer.jsonl",
+    "audio_root": "/scratch/project_465002706/abdelram/data"
+  }
+]
+
