@@ -1,0 +1,1140 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) ModuleLabel/label   2) lumi-tools/26.06   3) init-lumi/0.2
+
+The following sticky modules could not be reloaded:
+
+  1) lumi-tools
+
+*****************************************
+Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+*****************************************
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+/opt/venv/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+================================================================================
+LUMI / distributed training configuration
+================================================================================
+WORK: /scratch/project_465002706/abdelram
+TRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.json
+EVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.json
+OUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-single
+CACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audio
+CACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audio
+RUN_DEVSET_EVAL: True
+RUN_INITIAL_EVAL: True
+EVAL_MAX_SAMPLES_PER_DATASET: 400
+EVAL_MAX_NEW_TOKENS: 800
+TRAIN_GEN_MAX_NEW_TOKENS: 600
+AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+GEN_TOKENS_PER_TARGET_SEGMENT: 200
+EVAL_MAX_NEW_TOKENS_CAP: 512
+TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600
+EMPTY_CACHE_DURING_EVAL: True
+STRICT_EVAL_CONFIG: False
+SKIP_BAD_EVAL_SAMPLES: True
+TRAIN_MULTI_MODAL_PROJECTOR: False
+FREEZE_MULTI_MODAL_PROJECTOR: True
+DDP_FIND_UNUSED_PARAMETERS: True
+USE_4BIT: False
+BF16: True
+torch.cuda.is_available(): True
+================================================================================
+================================================================================LUMI / distributed training configuration================================================================================================================================================================
+================================================================================================================================================================
+================================================================================
+
+LUMI / distributed training configuration
+================================================================================
+
+LUMI / distributed training configurationLUMI / distributed training configuration
+
+LUMI / distributed training configurationLUMI / distributed training configuration
+LUMI / distributed training configuration================================================================================
+
+
+================================================================================
+WORK: /scratch/project_465002706/abdelram
+================================================================================================================================================================================================================================================================================================================================
+
+
+
+
+
+WORK: /scratch/project_465002706/abdelramTRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.json
+
+WORK: /scratch/project_465002706/abdelramWORK: /scratch/project_465002706/abdelramWORK: /scratch/project_465002706/abdelramWORK: /scratch/project_465002706/abdelramTRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.jsonWORK: /scratch/project_465002706/abdelramEVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.json
+
+
+
+
+
+TRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.jsonTRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.json
+TRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.jsonEVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.jsonTRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.jsonTRAIN_CONFIG: /scratch/project_465002706/abdelram/code/emote/train_datasets.json
+
+
+OUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-single
+EVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.json
+
+
+OUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-singleEVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.jsonCACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audio
+EVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.jsonEVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.jsonEVAL_CONFIG: /scratch/project_465002706/abdelram/code/emote/eval_datasets.json
+
+OUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-single
+
+
+
+
+CACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audioOUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-singleCACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audioCACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audioOUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-singleOUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-singleOUTPUT_DIR: /scratch/project_465002706/abdelram/checkpoints/lora-single
+
+
+
+CACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audioCACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audio
+
+
+CACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audioCACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audio
+CACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audio
+RUN_DEVSET_EVAL: TrueCACHE_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_audio
+
+RUN_DEVSET_EVAL: True
+CACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audio
+RUN_DEVSET_EVAL: True
+
+CACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audioCACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audio
+RUN_INITIAL_EVAL: True
+
+CACHE_EVAL_AUDIO_DIR: /scratch/project_465002706/abdelram/cached_eval_audio
+RUN_INITIAL_EVAL: TrueRUN_DEVSET_EVAL: True
+RUN_INITIAL_EVAL: True
+
+RUN_DEVSET_EVAL: TrueRUN_DEVSET_EVAL: True
+
+
+RUN_DEVSET_EVAL: TrueEVAL_MAX_SAMPLES_PER_DATASET: 400EVAL_MAX_SAMPLES_PER_DATASET: 400
+
+RUN_INITIAL_EVAL: TrueEVAL_MAX_SAMPLES_PER_DATASET: 400RUN_INITIAL_EVAL: True
+
+
+RUN_INITIAL_EVAL: TrueRUN_INITIAL_EVAL: True
+
+EVAL_MAX_SAMPLES_PER_DATASET: 400EVAL_MAX_NEW_TOKENS: 800EVAL_MAX_NEW_TOKENS: 800
+
+EVAL_MAX_NEW_TOKENS: 800EVAL_MAX_SAMPLES_PER_DATASET: 400
+
+EVAL_MAX_SAMPLES_PER_DATASET: 400EVAL_MAX_SAMPLES_PER_DATASET: 400EVAL_MAX_NEW_TOKENS: 800TRAIN_GEN_MAX_NEW_TOKENS: 600
+
+
+
+
+TRAIN_GEN_MAX_NEW_TOKENS: 600TRAIN_GEN_MAX_NEW_TOKENS: 600
+EVAL_MAX_NEW_TOKENS: 800
+EVAL_MAX_NEW_TOKENS: 800TRAIN_GEN_MAX_NEW_TOKENS: 600
+
+
+
+EVAL_MAX_NEW_TOKENS: 800AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+TRAIN_GEN_MAX_NEW_TOKENS: 600AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+TRAIN_GEN_MAX_NEW_TOKENS: 600AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+
+AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+
+
+
+GEN_TOKENS_PER_TARGET_SEGMENT: 200TRAIN_GEN_MAX_NEW_TOKENS: 600AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: TrueGEN_TOKENS_PER_TARGET_SEGMENT: 200AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: True
+GEN_TOKENS_PER_TARGET_SEGMENT: 200GEN_TOKENS_PER_TARGET_SEGMENT: 200
+
+
+
+
+GEN_TOKENS_PER_TARGET_SEGMENT: 200
+GEN_TOKENS_PER_TARGET_SEGMENT: 200EVAL_MAX_NEW_TOKENS_CAP: 512AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT: TrueEVAL_MAX_NEW_TOKENS_CAP: 512EVAL_MAX_NEW_TOKENS_CAP: 512
+EVAL_MAX_NEW_TOKENS_CAP: 512
+
+
+EVAL_MAX_NEW_TOKENS_CAP: 512
+TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600
+GEN_TOKENS_PER_TARGET_SEGMENT: 200
+EVAL_MAX_NEW_TOKENS_CAP: 512
+
+
+
+TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600
+TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600
+EMPTY_CACHE_DURING_EVAL: TrueEMPTY_CACHE_DURING_EVAL: TrueTRAIN_GEN_MAX_NEW_TOKENS_CAP: 600
+
+EVAL_MAX_NEW_TOKENS_CAP: 512
+EMPTY_CACHE_DURING_EVAL: TrueEMPTY_CACHE_DURING_EVAL: TrueEMPTY_CACHE_DURING_EVAL: True
+
+
+
+STRICT_EVAL_CONFIG: False
+
+EMPTY_CACHE_DURING_EVAL: TrueSTRICT_EVAL_CONFIG: FalseSTRICT_EVAL_CONFIG: FalseSTRICT_EVAL_CONFIG: False
+
+TRAIN_GEN_MAX_NEW_TOKENS_CAP: 600STRICT_EVAL_CONFIG: False
+
+
+STRICT_EVAL_CONFIG: False
+SKIP_BAD_EVAL_SAMPLES: True
+
+SKIP_BAD_EVAL_SAMPLES: True
+SKIP_BAD_EVAL_SAMPLES: True
+SKIP_BAD_EVAL_SAMPLES: TrueSKIP_BAD_EVAL_SAMPLES: True
+TRAIN_MULTI_MODAL_PROJECTOR: FalseEMPTY_CACHE_DURING_EVAL: TrueSKIP_BAD_EVAL_SAMPLES: TrueTRAIN_MULTI_MODAL_PROJECTOR: False
+
+TRAIN_MULTI_MODAL_PROJECTOR: False
+
+FREEZE_MULTI_MODAL_PROJECTOR: True
+
+TRAIN_MULTI_MODAL_PROJECTOR: False
+TRAIN_MULTI_MODAL_PROJECTOR: FalseTRAIN_MULTI_MODAL_PROJECTOR: FalseSTRICT_EVAL_CONFIG: FalseFREEZE_MULTI_MODAL_PROJECTOR: True
+
+
+
+DDP_FIND_UNUSED_PARAMETERS: TrueFREEZE_MULTI_MODAL_PROJECTOR: TrueFREEZE_MULTI_MODAL_PROJECTOR: True
+SKIP_BAD_EVAL_SAMPLES: True
+
+DDP_FIND_UNUSED_PARAMETERS: True
+FREEZE_MULTI_MODAL_PROJECTOR: True
+
+FREEZE_MULTI_MODAL_PROJECTOR: True
+USE_4BIT: False
+TRAIN_MULTI_MODAL_PROJECTOR: FalseDDP_FIND_UNUSED_PARAMETERS: TrueDDP_FIND_UNUSED_PARAMETERS: TrueDDP_FIND_UNUSED_PARAMETERS: True
+USE_4BIT: False
+
+
+
+USE_4BIT: False
+DDP_FIND_UNUSED_PARAMETERS: True
+BF16: TrueFREEZE_MULTI_MODAL_PROJECTOR: TrueBF16: True
+USE_4BIT: False
+USE_4BIT: False
+
+
+BF16: TrueDDP_FIND_UNUSED_PARAMETERS: True
+
+USE_4BIT: False
+BF16: True
+BF16: True
+
+
+USE_4BIT: FalseBF16: True
+
+BF16: True
+torch.cuda.is_available(): Truetorch.cuda.is_available(): True
+
+torch.cuda.is_available(): Truetorch.cuda.is_available(): Truetorch.cuda.is_available(): True
+
+
+torch.cuda.is_available(): True
+torch.cuda.is_available(): True
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+torch.cuda.device_count(): 8
+================================================================================
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:29,  7.27s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:29,  7.28s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:29,  7.26s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:29,  7.26s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:28,  7.21s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:28,  7.19s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:28,  7.24s/it]Loading checkpoint shards:  20%|██        | 1/5 [00:07<00:28,  7.23s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.64s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.63s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.65s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.64s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.66s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.66s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.65s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:08<00:10,  3.65s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.27s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.28s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:11<00:06,  3.27s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.63s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.63s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.62s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.63s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.63s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.62s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.63s/it]Loading checkpoint shards:  80%|████████  | 4/5 [00:12<00:02,  2.62s/it]Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.57s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.56s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.57s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.57s/it]Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.58s/it]
+
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.58s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.58s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:12<00:00,  2.58s/it]
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+multi_modal_projector params: total=5,246,976, trainable=0, frozen=5,246,976, TRAIN_MULTI_MODAL_PROJECTOR=False, FREEZE_MULTI_MODAL_PROJECTOR=True
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+trainable params: 43,909,120 || all params: 8,431,984,640 || trainable%: 0.5207
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+Loaded 24008 training samples.
+[MELD-test-raw] Loaded 400 eval samples.
+[MELD-test-raw] Loaded 400 eval samples.[MELD-test-raw] Loaded 400 eval samples.
+[MELD-test-raw] Loaded 400 eval samples.
+
+[MELD-test-raw] Loaded 400 eval samples.[MELD-test-raw] Loaded 400 eval samples.
+
+[MELD-test-raw] Loaded 400 eval samples.
+[MELD-test-raw] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[IEMOCAP-test-cleaned] Loaded 400 eval samples.
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav
+
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F000.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M000.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F001.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F002.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F003.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M003.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M004.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_F005.wav
+[WARN] [IEMOCAP-test-raw] Missing eval media file: /scratch/project_465002706/abdelram/data/utterance_wav/Ses05F_impro01_M005.wav
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-raw] Loaded 0 eval samples.
+[IEMOCAP-test-raw] Skipped eval samples: {'missing_media_file': 1650, 'invalid_gold': 520}
+[WARN] Eval dataset 'IEMOCAP-test-raw' loaded 0 valid samples; skipping callback for this dataset.
+[IEMOCAP-test-multiple] Loaded 400 eval samples.
+[IEMOCAP-test-multiple] Loaded 400 eval samples.
+[IEMOCAP-test-multiple] Loaded 400 eval samples.
+[IEMOCAP-test-multiple] Loaded 400 eval samples.[IEMOCAP-test-multiple] Loaded 400 eval samples.[IEMOCAP-test-multiple] Loaded 400 eval samples.
+
+
+[IEMOCAP-test-multiple] Loaded 400 eval samples.
+[IEMOCAP-test-multiple] Loaded 400 eval samples.
+[Gloo] Rank 0 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 1 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 2 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 3 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 4 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 5 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 7 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+[Gloo] Rank 6 is connected to 7 peer ranks. Expected number of connected peer ranks is : 7
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1357: UserWarning: expandable_segments not supported on this platform (Triggered internally at /pytorch/c10/hip/HIPAllocatorConfig.h:36.)
+  return t.to(
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+/opt/venv/lib/python3.12/site-packages/apex/transformer/functional/fused_rope.py:54: UserWarning: Using the native apex kernel for RoPE.
+  warnings.warn("Using the native apex kernel for RoPE.", UserWarning)
+RCCL version : 2.22.3-HEAD:7d8d67c
+HIP version  : 6.4.43484-123eb5128
+ROCm version : 6.4.2.0-120-e7d83f5
+Hostname     : nid007588
+Librccl path : /opt/venv/lib/python3.12/site-packages/torch/lib/librccl.so
+wandb: [wandb.login()] Loaded credentials for https://api.wandb.ai from WANDB_API_KEY.
+wandb: Currently logged in as: abdohelmy to https://api.wandb.ai. Use `wandb login --relogin` to force relogin
+wandb: setting up run 4n0lns8o
+wandb: Tracking run with wandb version 0.24.0
+wandb: Run data is saved locally in /scratch/project_465002706/abdelram/wandb/wandb/run-20260702_142243-4n0lns8o
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run qwen2_lora_only_multiple
+wandb: ⭐️ View project at https://wandb.ai/abdohelmy/LUMI_QWEN
+wandb: 🚀 View run at https://wandb.ai/abdohelmy/LUMI_QWEN/runs/4n0lns8o
+
+Running initial sharded JSONL devset evaluation before training...
+
+================================================================================
+JSONL devset emotion + timestamp evaluation at step 0
+================================================================================
+
+################################################################################
+Evaluating: MELD-test-raw
+Eval samples: 400; world_size: 8; sharded generation across ranks
+################################################################################
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+[rank5]:W0702 14:24:42.361000 19820 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17815 hash value: 10790498094391292809
+[rank2]:W0702 14:24:42.696000 19817 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17700 hash value: 16178910507824355100
+[rank3]:W0702 14:24:52.545000 19818 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17975 hash value: 5553342028787841439
+[rank4]:W0702 14:24:52.664000 19819 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17969 hash value: 17439278369592916352
+[rank6]:W0702 14:24:52.840000 19821 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17788 hash value: 2351157827965225025
+[rank1]:W0702 14:24:55.318000 19816 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 18006 hash value: 15798668330883054834
+[rank0]:W0702 14:25:19.054000 19815 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 17871 hash value: 4369574484131401639
+[rank7]:W0702 14:25:22.677000 19822 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 18691 hash value: 15767036111207839687
+[rank7]:W0702 14:25:22.684000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.684000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.684000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.684000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.684000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.684000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.684000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.684000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.685000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.685000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.685000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.685000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.685000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.685000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.685000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.685000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.686000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.686000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.686000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.686000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.686000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.686000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.686000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.687000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.687000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.687000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.687000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.687000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.687000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.687000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.687000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.688000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.688000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.688000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.688000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.688000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.688000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.688000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.688000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.688000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.689000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.689000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.689000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.689000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.689000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.689000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.689000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.689000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.689000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.689000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.689000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.689000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.689000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.690000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.690000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank7]:W0702 14:25:22.690000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank3]:W0702 14:25:22.690000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank1]:W0702 14:25:22.690000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank4]:W0702 14:25:22.690000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank5]:W0702 14:25:22.690000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank2]:W0702 14:25:22.690000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank6]:W0702 14:25:22.690000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.691000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+[rank0]:W0702 14:25:22.692000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 18691 hash value: 2487690245494621341
+
+--------------------------------------------------------------------------------
+[MELD-test-raw] sample 0: meld_test_dia0_utt0  (rank 0)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['surprise']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 2.25)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken words] I don't know why your coffee mugs have numbers on the bottom.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Why do all youre coffee mugs have numbers on the bottom?" from <|0.00|>s to <|2.25|>s, [emotion] surprise.
+
+--------------------------------------------------------------------------------
+[MELD-test-raw] sample 1: meld_test_dia0_utt1  (rank 1)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['anger']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 6.75)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken] Monica: "That's a good idea! Monica can keep track of them. That way, if one of them is missing, she can be like, 'Where's number twenty seven?'" from 0.00 to 5.49, neutral tone, neutral mood.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Oh. Thats so Monica can keep track. That way if one on them is missing, she can be like, Wheres number 27?!" from <|0.00|>s to <|6.75|>s, [emotion] anger.
+
+--------------------------------------------------------------------------------
+[MELD-test-raw] sample 2: meld_test_dia0_utt2  (rank 2)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['neutral']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.25, 1.25)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken word] You know what? from 0.00 to 2.38, neutral mood, happy emotion<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Y'know what?" from <|0.25|>s to <|1.25|>s, [emotion] neutral.
+
+################################################################################
+SUMMARY: MELD-test-raw
+################################################################################
+{
+  "dataset": "MELD-test-raw",
+  "step": 0,
+  "num_samples": 400,
+  "emotion_accuracy": 0.0175,
+  "emotion_correct": 7,
+  "emotion_total": 400,
+  "emotion_sequence_accuracy": 0.0175,
+  "emotion_sequence_correct": 7,
+  "emotion_sequence_total": 400,
+  "emotion_segment_accuracy": 0.0175,
+  "emotion_segment_correct": 7,
+  "emotion_segment_total": 400,
+  "total_gold_emotions": 400,
+  "total_pred_emotions": 15,
+  "total_matched_emotions": 15,
+  "missing_emotions": 385,
+  "extra_emotions": 0,
+  "timestamp_tolerance_sec": 0.25,
+  "timestamp_start_accuracy": 0.0,
+  "timestamp_end_accuracy": 0.0,
+  "timestamp_span_accuracy": 0.0,
+  "timestamp_start_mae_sec": null,
+  "timestamp_end_mae_sec": null,
+  "timestamp_span_mae_sec": null,
+  "total_gold_spans": 400,
+  "total_pred_spans": 0,
+  "total_matched_spans": 0,
+  "missing_spans": 400,
+  "extra_spans": 0,
+  "skipped_eval_errors": 0,
+  "per_emotion": {
+    "anger": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 57
+    },
+    "disgust": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 10
+    },
+    "fear": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 9
+    },
+    "happiness": {
+      "accuracy": 0.031746031746031744,
+      "correct": 2,
+      "total": 63
+    },
+    "neutral": {
+      "accuracy": 0.026455026455026454,
+      "correct": 5,
+      "total": 189
+    },
+    "sadness": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 29
+    },
+    "surprise": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 43
+    }
+  },
+  "predictions_path": "/scratch/project_465002706/abdelram/checkpoints/lora-single/devset_eval/predictions/MELD-test-raw_step_0.jsonl"
+}
+
+################################################################################
+Evaluating: IEMOCAP-test-cleaned
+Eval samples: 400; world_size: 8; sharded generation across ranks
+################################################################################
+[rank7]:W0702 14:27:28.059000 19822 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 28199 hash value: 10119993796114616139
+[rank3]:W0702 14:27:33.166000 19818 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 28694 hash value: 3688445866670037572
+[rank6]:W0702 14:27:35.686000 19821 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 48180 hash value: 3683811714315447670
+[rank1]:W0702 14:27:41.110000 19816 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 29963 hash value: 10726684349708336765
+[rank5]:W0702 14:27:44.147000 19820 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 29010 hash value: 11992525043425762056
+[rank4]:W0702 14:27:51.146000 19819 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 30423 hash value: 11330321683801938234
+[rank2]:W0702 14:28:12.646000 19817 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 30906 hash value: 18283431481914598420
+[rank0]:W0702 14:28:22.806000 19815 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 30538 hash value: 6127858009663821994
+[rank0]:W0702 14:28:22.813000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.813000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.813000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.813000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.813000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.813000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.813000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.813000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.815000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.815000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.815000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.815000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.815000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.815000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.815000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.815000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.816000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.816000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.816000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.816000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.816000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.816000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.816000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.816000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.817000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.817000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.817000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.817000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.817000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.817000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.817000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.818000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.819000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.819000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.819000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.819000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.819000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.819000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.819000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.819000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.820000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.820000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.820000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.820000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.820000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.820000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.820000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.821000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.821000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.821000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.821000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.821000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.821000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.821000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.821000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.822000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank3]:W0702 14:28:22.822000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank7]:W0702 14:28:22.822000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank4]:W0702 14:28:22.822000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank1]:W0702 14:28:22.822000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank2]:W0702 14:28:22.823000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank5]:W0702 14:28:22.823000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank6]:W0702 14:28:22.823000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+[rank0]:W0702 14:28:22.824000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 48180 hash value: 8571297747862304313
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-cleaned] sample 0: Ses05F_impro01_F000  (rank 0)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['neutral']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 1.75)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken] I: "Hi, I need an ID." from 0.00 to 2.34, neutral tone, happy mood.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Hi, I need an ID." from <|0.00|>s to <|1.75|>s, [tone] Mild hesitation with soft, low-pitched speech that gradually increases in clarity, maintaining a steady pace without strong emotional inflection., [emotion] neutral.
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-cleaned] sample 1: Ses05F_impro01_F001  (rank 1)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['frustration']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 2.75)]
+PRED SPANS: []
+
+PRED TEXT:
+[speech] female: "I'm sorry but I just sat in this line for an hour." from 0.00 to 3.24, neutral mood, angry emotion.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Okay, I'm sorry, but I just stood in this line for an hour.  can I Is there any way I can-" from <|0.00|>s to <|2.75|>s, [tone] Calm, apologetic, and neutral with a slight upward pitch at the end, conveying quiet irritation without overt emotional breakdowns., [emotion] frustration.
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-cleaned] sample 2: Ses05F_impro01_F003  (rank 2)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['frustration']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 2.75)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken words] What's the difference? What do I need to do there that I can't do here?<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "What, I mean what... what's the difference?  What do I need to do there that I can't do here?" from <|0.00|>s to <|2.75|>s, [tone] Questioning intonation with mild impatience and confusion, delivered at a steady conversational pace with clear articulation., [emotion] frustration.
+
+################################################################################
+SUMMARY: IEMOCAP-test-cleaned
+################################################################################
+{
+  "dataset": "IEMOCAP-test-cleaned",
+  "step": 0,
+  "num_samples": 400,
+  "emotion_accuracy": 0.03,
+  "emotion_correct": 12,
+  "emotion_total": 400,
+  "emotion_sequence_accuracy": 0.03,
+  "emotion_sequence_correct": 12,
+  "emotion_sequence_total": 400,
+  "emotion_segment_accuracy": 0.03,
+  "emotion_segment_correct": 12,
+  "emotion_segment_total": 400,
+  "total_gold_emotions": 400,
+  "total_pred_emotions": 28,
+  "total_matched_emotions": 28,
+  "missing_emotions": 372,
+  "extra_emotions": 0,
+  "timestamp_tolerance_sec": 0.25,
+  "timestamp_start_accuracy": 0.0,
+  "timestamp_end_accuracy": 0.0,
+  "timestamp_span_accuracy": 0.0,
+  "timestamp_start_mae_sec": null,
+  "timestamp_end_mae_sec": null,
+  "timestamp_span_mae_sec": null,
+  "total_gold_spans": 400,
+  "total_pred_spans": 0,
+  "total_matched_spans": 0,
+  "missing_spans": 400,
+  "extra_spans": 0,
+  "skipped_eval_errors": 0,
+  "per_emotion": {
+    "anger": {
+      "accuracy": 0.037037037037037035,
+      "correct": 1,
+      "total": 27
+    },
+    "excitement": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 56
+    },
+    "fear": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1
+    },
+    "frustration": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 83
+    },
+    "happiness": {
+      "accuracy": 0.045454545454545456,
+      "correct": 1,
+      "total": 22
+    },
+    "neutral": {
+      "accuracy": 0.06521739130434782,
+      "correct": 9,
+      "total": 138
+    },
+    "sadness": {
+      "accuracy": 0.013888888888888888,
+      "correct": 1,
+      "total": 72
+    },
+    "surprise": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1
+    }
+  },
+  "predictions_path": "/scratch/project_465002706/abdelram/checkpoints/lora-single/devset_eval/predictions/IEMOCAP-test-cleaned_step_0.jsonl"
+}
+
+################################################################################
+Evaluating: IEMOCAP-test-multiple
+Eval samples: 400; world_size: 8; sharded generation across ranks
+################################################################################
+[rank2]:W0702 14:30:26.349000 19817 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 56730 hash value: 1057424242718180609
+[rank5]:W0702 14:30:35.750000 19820 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 56302 hash value: 6966940983233301783
+[rank1]:W0702 14:30:43.948000 19816 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 57148 hash value: 4131763183666309245
+[rank0]:W0702 14:30:46.840000 19815 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 58928 hash value: 1105983480107110303
+[rank4]:W0702 14:30:54.028000 19819 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 58164 hash value: 7159556356588046118
+[rank7]:W0702 14:31:00.136000 19822 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 75974 hash value: 18369722447150120797
+[rank3]:W0702 14:31:01.936000 19818 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 57694 hash value: 13850016686938796885
+[rank6]:W0702 14:31:16.340000 19821 torch/distributed/distributed_c10d.py:3081] _object_to_tensor size: 57469 hash value: 6392584839615253006
+[rank6]:W0702 14:31:16.349000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.349000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.349000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.349000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.349000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.349000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.349000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.349000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.351000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.351000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.351000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.351000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.351000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.351000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.351000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.351000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.352000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.352000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.352000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.352000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.352000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.352000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.353000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.353000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.354000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.354000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.354000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.354000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.354000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.354000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.354000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.355000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.356000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.356000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.356000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.356000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.356000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.356000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.356000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.357000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.357000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.357000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.357000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.358000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.358000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.358000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.358000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.359000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.359000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.359000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.359000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.359000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.359000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.359000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.359000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.360000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank3]:W0702 14:31:16.361000 19818 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank7]:W0702 14:31:16.361000 19822 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank4]:W0702 14:31:16.361000 19819 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank1]:W0702 14:31:16.361000 19816 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank6]:W0702 14:31:16.361000 19821 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank2]:W0702 14:31:16.361000 19817 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank5]:W0702 14:31:16.361000 19820 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+[rank0]:W0702 14:31:16.362000 19815 torch/distributed/distributed_c10d.py:3096] _tensor_to_object size: 75974 hash value: 1505389707552545175
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-multiple] sample 0: IEMOCAP_train_concat_000000_k4_c313243318  (rank 0)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['neutral', 'neutral', 'frustration', 'neutral']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 3.75), (4.0, 9.25), (9.75, 18.0), (18.5, 23.25)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken word] You: "she feels like your father" from 0.00 to 2.36, neutral mood, neutral emotion.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Well, what if she feels like your father?  And how do you know she will marry you?" from <|0.00|>s to <|3.75|>s, [tone] Steady, unmarked delivery with moderate pace and slightly low pitch, conveying calm neutrality without emotional emphasis., [emotion] neutral. [speech] <speaker2>: "Okay, just fill out these three forms, and um- you'll- we'll have that sent to you within the next three weeks and, of course, we'll definitely keep an eye out for your bag." from <|4.00|>s to <|9.25|>s, [tone] Consistently flat, unemotional delivery with medium-low pitch, moderate volume, and even tempo throughout, no intonation shifts or vocal emphasis., [emotion] neutral. [speech] <speaker2>: "But, obviously I don't have time for you to stand here and waste my time in this line.  There are other people who need service behind you who are waiting for the right things." from <|9.75|>s to <|18.00|>s, [tone] High-pitched and sharp throughout, delivered quickly without noticeable breaks or hesitations, conveying urgency and frustration., [emotion] frustration. [speech] <speaker2>: "But uh- I don't see it here in the airport yet. uh" from <|18.50|>s to <|23.25|>s, [tone] Consistently low-pitched, neutral, and steady with minor hesitations; no emotional variation or dynamic shifts detected., [emotion] neutral.
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-multiple] sample 1: IEMOCAP_train_concat_000001_k3_6ba28e0947  (rank 1)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['neutral', 'neutral', 'neutral']
+PRED EMOTIONS: []
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 1.0), (1.25, 5.5), (5.5, 10.0)]
+PRED SPANS: []
+
+PRED TEXT:
+[spoken word] I'll call some people well you know sometimes that's really I mean what else could we do? [spoken word] Fine. We don't I won't argue with you about that um.<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Okay.  Okay, I'll call some people." from <|0.00|>s to <|1.00|>s, [tone] Calmly and neutrally delivered with consistent mid-range pitch, medium dynamics, and regular unhurried pace, conveying straightforward intent without emotional emphasis., [emotion] neutral. [speech] <speaker1>: "Well, you know, sometimes that's--really, I mean what else could we do?" from <|1.25|>s to <|5.50|>s, [tone] Moderate volume, normal speed, low-to-mid pitch, steady pace, trailing off with fillers, indicating a neutral, contemplative delivery., [emotion] neutral. [speech] <speaker2>: "Okay.  Well, fine. we won't- I won't argue with you about that." from <|5.50|>s to <|10.00|>s, [tone] Calm, accepting, and slightly hesitant with mild emphasis on 'well fine' and a resigned pause before 'um...', [emotion] neutral.
+
+--------------------------------------------------------------------------------
+[IEMOCAP-test-multiple] sample 2: IEMOCAP_train_concat_000002_k3_9f05b3cb4f  (rank 2)
+--------------------------------------------------------------------------------
+GOLD EMOTIONS: ['frustration', 'excitement', 'sadness']
+PRED EMOTIONS: ['neutral']
+EMOTION SEQUENCE OK: False
+EMOTION SEGMENT CORRECT: 0
+GOLD SPANS: [(0.0, 4.0), (4.25, 7.75), (8.0, 15.5)]
+PRED SPANS: []
+
+PRED TEXT:
+[Emotion] neutral mood<|im_end|>
+
+GOLD TEXT:
+[speech] <speaker1>: "Yeah, but I'm -- okay, well how about personality wise?  I mean, people who know me won't hire me.  Why?" from <|0.00|>s to <|4.00|>s, [tone] Mild frustration emerges through slightly higher pitch and questioning intonation, shifting from calm reassurance to anxious curiosity about social judgment., [emotion] frustration. [speech] <speaker1>: "Oh, Annie, we're gonna live now.  I'm going to make you so happy." from <|4.25|>s to <|7.75|>s, [tone] High-pitched, rapid-fire delivery with escalating energy; starts with an excited exclamation, transitions to confident declaration, and ends with emphatic promise, conveying relief, triumph, and determination., [emotion] excitement. [speech] <speaker2>: "Now, what's going to happen to your father, do you know?  I don't." from <|8.00|>s to <|15.50|>s, [tone] The tone transitions from hesitant, low-pitched, slow speech with soft volume to increasingly urgent, high-pitched, fast-paced questioning, then settles into resigned, low-pitched, soft delivery, reflecting escalating anxiety and eventual despair., [emotion] sadness.
+
+################################################################################
+SUMMARY: IEMOCAP-test-multiple
+################################################################################
+{
+  "dataset": "IEMOCAP-test-multiple",
+  "step": 0,
+  "num_samples": 400,
+  "emotion_accuracy": 0.0,
+  "emotion_correct": 0,
+  "emotion_total": 400,
+  "emotion_sequence_accuracy": 0.0,
+  "emotion_sequence_correct": 0,
+  "emotion_sequence_total": 400,
+  "emotion_segment_accuracy": 0.011916583912611719,
+  "emotion_segment_correct": 12,
+  "emotion_segment_total": 1007,
+  "total_gold_emotions": 1007,
+  "total_pred_emotions": 45,
+  "total_matched_emotions": 45,
+  "missing_emotions": 962,
+  "extra_emotions": 0,
+  "timestamp_tolerance_sec": 0.25,
+  "timestamp_start_accuracy": 0.0,
+  "timestamp_end_accuracy": 0.0,
+  "timestamp_span_accuracy": 0.0,
+  "timestamp_start_mae_sec": null,
+  "timestamp_end_mae_sec": null,
+  "timestamp_span_mae_sec": null,
+  "total_gold_spans": 1007,
+  "total_pred_spans": 0,
+  "total_matched_spans": 0,
+  "missing_spans": 1007,
+  "extra_spans": 0,
+  "skipped_eval_errors": 0,
+  "per_emotion": {
+    "anger": {
+      "accuracy": 0.01818181818181818,
+      "correct": 2,
+      "total": 110
+    },
+    "excitement": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 151
+    },
+    "fear": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 3
+    },
+    "frustration": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 188
+    },
+    "happiness": {
+      "accuracy": 0.019230769230769232,
+      "correct": 1,
+      "total": 52
+    },
+    "neutral": {
+      "accuracy": 0.008902077151335312,
+      "correct": 3,
+      "total": 337
+    },
+    "sadness": {
+      "accuracy": 0.03870967741935484,
+      "correct": 6,
+      "total": 155
+    },
+    "surprise": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 11
+    }
+  },
+  "predictions_path": "/scratch/project_465002706/abdelram/checkpoints/lora-single/devset_eval/predictions/IEMOCAP-test-multiple_step_0.jsonl"
+}
+  0%|          | 0/10040 [00:00<?, ?it/s]`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+[rank6]:[W702 14:31:24.990393755 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank4]:[W702 14:31:24.161015237 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank3]:[W702 14:31:24.478826293 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank2]:[W702 14:31:24.566989791 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank0]:[W702 14:31:25.858620100 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank1]:[W702 14:31:25.149189996 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank7]:[W702 14:31:25.346555005 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank5]:[W702 14:31:25.420380329 reducer.cpp:1431] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+{'loss': 10.0044, 'grad_norm': 3.3172075748443604, 'learning_rate': 1.4900662251655629e-06, 'epoch': 0.04}
+  0%|          | 1/10040 [00:10<30:19:24, 10.87s/it]  0%|          | 2/10040 [00:20<27:55:22, 10.01s/it]  0%|          | 3/10040 [00:30<28:16:47, 10.14s/it]  0%|          | 4/10040 [00:40<28:09:07, 10.10s/it]  0%|          | 5/10040 [00:50<27:28:23,  9.86s/it]  0%|          | 6/10040 [00:59<27:26:56,  9.85s/it]  0%|          | 7/10040 [01:09<27:25:28,  9.84s/it]  0%|          | 8/10040 [01:18<26:42:45,  9.59s/it]  0%|          | 9/10040 [01:28<26:46:08,  9.61s/it]  0%|          | 10/10040 [01:38<27:17:38,  9.80s/it]                                                       0%|          | 10/10040 [01:38<27:17:38,  9.80s/it]  0%|          | 11/10040 [01:47<26:50:45,  9.64s/it]  0%|          | 12/10040 [01:56<26:12:00,  9.41s/it]  0%|          | 13/10040 [02:06<26:17:58,  9.44s/it]  0%|          | 14/10040 [02:15<25:55:30,  9.31s/it]  0%|          | 15/10040 [02:24<25:58:11,  9.33s/it]  0%|          | 16/10040 [02:34<26:08:10,  9.39s/it]  0%|          | 17/10040 [02:43<26:15:05,  9.43s/it]  0%|{'loss': 9.8347, 'grad_norm': 3.5455269813537598, 'learning_rate': 3.145695364238411e-06, 'epoch': 0.08}
+{'loss': 9.8076, 'grad_norm': 3.567631483078003, 'learning_rate': 4.801324503311259e-06, 'epoch': 0.12}
+          | 18/10040 [02:53<26:08:21,  9.39s/it]  0%|          | 19/10040 [03:02<26:21:44,  9.47s/it]  0%|          | 20/10040 [03:11<25:39:26,  9.22s/it]                                                       0%|          | 20/10040 [03:11<25:39:26,  9.22s/it]  0%|          | 21/10040 [03:20<25:51:08,  9.29s/it]  0%|          | 22/10040 [03:29<25:43:54,  9.25s/it]  0%|          | 23/10040 [03:39<25:41:01,  9.23s/it]  0%|          | 24/10040 [03:48<25:34:27,  9.19s/it]  0%|          | 25/10040 [03:57<25:45:47,  9.26s/it]  0%|          | 26/10040 [04:06<25:09:22,  9.04s/it]  0%|          | 27/10040 [04:15<25:43:35,  9.25s/it]  0%|          | 28/10040 [04:25<25:43:50,  9.25s/it]  0%|          | 29/10040 [04:34<25:35:28,  9.20s/it]  0%|          | 30/10040 [04:43<25:53:13,  9.31s/it]                                                       0%|          | 30/10040 [04:43<25:53:13,  9.31s/it]  0%|          | 31/10040 [04:54<26:48:46,  9.64s/it]  0%|          | 32/10040 [05:04<26:57:51,  9.70s/it] {'loss': 9.6389, 'grad_norm': 3.6994378566741943, 'learning_rate': 6.456953642384106e-06, 'epoch': 0.16}
+ 0%|          | 33/10040 [05:14<27:33:55,  9.92s/it]  0%|          | 34/10040 [05:24<27:28:55,  9.89s/it]  0%|          | 35/10040 [05:33<27:03:42,  9.74s/it]  0%|          | 36/10040 [05:42<26:21:52,  9.49s/it]  0%|          | 37/10040 [05:52<26:21:20,  9.49s/it]  0%|          | 38/10040 [06:00<25:46:24,  9.28s/it]  0%|          | 39/10040 [06:10<25:51:50,  9.31s/it]  0%|          | 40/10040 [06:20<26:19:17,  9.48s/it]                                                       0%|          | 40/10040 [06:20<26:19:17,  9.48s/it]  0%|          | 41/10040 [06:29<26:05:12,  9.39s/it]  0%|          | 42/10040 [06:38<26:03:23,  9.38s/it]  0%|          | 43/10040 [06:48<26:25:23,  9.52s/it]  0%|          | 44/10040 [06:57<26:08:14,  9.41s/it]  0%|          | 45/10040 [07:06<25:59:22,  9.36s/it]  0%|          | 46/10040 [07:16<26:18:14,  9.48s/it]  0%|          | 47/10040 [07:26<26:19:22,  9.48s/it]  0%|          | 48/10040 [07:36<26:38:32,  9.60s/it]  0%|          | 49/10040 [07:45<26:50:36,  9.67s/it{'loss': 9.0817, 'grad_norm': 3.9121670722961426, 'learning_rate': 8.112582781456954e-06, 'epoch': 0.2}
+{'loss': 8.1045, 'grad_norm': 4.45161247253418, 'learning_rate': 9.768211920529802e-06, 'epoch': 0.24}
+]  0%|          | 50/10040 [07:55<26:55:53,  9.71s/it]                                                       0%|          | 50/10040 [07:55<26:55:53,  9.71s/it]  1%|          | 51/10040 [08:05<26:47:09,  9.65s/it]  1%|          | 52/10040 [08:14<26:34:14,  9.58s/it]  1%|          | 53/10040 [08:23<26:21:41,  9.50s/it]  1%|          | 54/10040 [08:33<26:47:16,  9.66s/it]  1%|          | 55/10040 [08:43<26:33:05,  9.57s/it]  1%|          | 56/10040 [08:53<26:51:44,  9.69s/it]  1%|          | 57/10040 [09:02<26:50:01,  9.68s/it]  1%|          | 58/10040 [09:12<26:29:16,  9.55s/it]  1%|          | 59/10040 [09:21<26:42:59,  9.64s/it]  1%|          | 60/10040 [09:32<27:18:30,  9.85s/it]                                                       1%|          | 60/10040 [09:32<27:18:30,  9.85s/it]  1%|          | 61/10040 [09:42<27:34:25,  9.95s/it]  1%|          | 62/10040 [09:52<27:22:31,  9.88s/it]  1%|          | 63/10040 [10:02<27:25:34,  9.90s/it]  1%|          | 64/10040 [10:11<26:59:53,  9.74{'loss': 7.1472, 'grad_norm': 4.65421199798584, 'learning_rate': 1.142384105960265e-05, 'epoch': 0.28}
+s/it]  1%|          | 65/10040 [10:20<26:27:48,  9.55s/it]  1%|          | 66/10040 [10:29<26:01:22,  9.39s/it]  1%|          | 67/10040 [10:40<26:49:09,  9.68s/it]  1%|          | 68/10040 [10:49<26:39:23,  9.62s/it]  1%|          | 69/10040 [10:58<26:22:12,  9.52s/it]  1%|          | 70/10040 [11:07<26:01:23,  9.40s/it]                                                       1%|          | 70/10040 [11:07<26:01:23,  9.40s/it]  1%|          | 71/10040 [11:17<26:29:39,  9.57s/it]  1%|          | 72/10040 [11:27<26:52:58,  9.71s/it]  1%|          | 73/10040 [11:37<26:47:03,  9.67s/it]  1%|          | 74/10040 [11:46<26:30:45,  9.58s/it]  1%|          | 75/10040 [11:56<26:55:14,  9.73s/it]  1%|          | 76/10040 [12:06<26:28:05,  9.56s/it]  1%|          | 77/10040 [12:16<27:14:39,  9.84s/it]  1%|          | 78/10040 [12:26<27:00:18,  9.76s/it]  1%|          | 79/10040 [12:35<26:58:12,  9.75s/it]  1%|          | 80/10040 [12:44<26:02:27,  9.41s/it]                                             {'loss': 5.9956, 'grad_norm': 2.9885261058807373, 'learning_rate': 1.3079470198675498e-05, 'epoch': 0.32}
+{'loss': 4.9542, 'grad_norm': 1.8370509147644043, 'learning_rate': 1.4735099337748346e-05, 'epoch': 0.36}
+          1%|          | 80/10040 [12:44<26:02:27,  9.41s/it]  1%|          | 81/10040 [12:54<26:49:09,  9.69s/it]  1%|          | 82/10040 [13:04<26:42:43,  9.66s/it]  1%|          | 83/10040 [13:14<27:24:42,  9.91s/it]  1%|          | 84/10040 [13:24<27:18:21,  9.87s/it]  1%|          | 85/10040 [13:35<27:49:54, 10.06s/it]  1%|          | 86/10040 [13:44<27:10:27,  9.83s/it]  1%|          | 87/10040 [13:53<26:43:15,  9.66s/it]  1%|          | 88/10040 [14:04<27:16:15,  9.86s/it]  1%|          | 89/10040 [14:13<26:50:33,  9.71s/it]  1%|          | 90/10040 [14:22<26:38:12,  9.64s/it]                                                       1%|          | 90/10040 [14:22<26:38:12,  9.64s/it]  1%|          | 91/10040 [14:32<26:26:17,  9.57s/it]  1%|          | 92/10040 [14:41<26:10:28,  9.47s/it]  1%|          | 93/10040 [14:50<25:51:04,  9.36s/it]  1%|          | 94/10040 [15:00<26:16:12,  9.51s/it]  1%|          | 95/10040 [15:10<26:49:54,  9.71s/it]  1%|          | 96/10040 [15:20<27:00:10{'loss': 4.1944, 'grad_norm': 1.1293983459472656, 'learning_rate': 1.6390728476821194e-05, 'epoch': 0.4}
+{'loss': 3.6814, 'grad_norm': 0.6281786561012268, 'learning_rate': 1.804635761589404e-05, 'epoch': 0.44}
+,  9.78s/it]  1%|          | 97/10040 [15:30<26:49:27,  9.71s/it]  1%|          | 98/10040 [15:39<26:34:22,  9.62s/it]  1%|          | 99/10040 [15:50<27:49:14, 10.07s/it]  1%|          | 100/10040 [16:00<27:21:57,  9.91s/it]                                                        1%|          | 100/10040 [16:00<27:21:57,  9.91s/it]  1%|          | 101/10040 [16:09<27:08:37,  9.83s/it]  1%|          | 102/10040 [16:19<26:37:32,  9.65s/it]  1%|          | 103/10040 [16:28<26:16:31,  9.52s/it]  1%|          | 104/10040 [16:37<25:35:42,  9.27s/it]  1%|          | 105/10040 [16:47<26:26:56,  9.58s/it]  1%|          | 106/10040 [16:56<26:05:51,  9.46s/it]  1%|          | 107/10040 [17:07<27:35:46, 10.00s/it]  1%|          | 108/10040 [17:17<27:01:16,  9.79s/it]  1%|          | 109/10040 [17:26<26:21:41,  9.56s/it]  1%|          | 110/10040 [17:36<27:01:40,  9.80s/it]                                                        1%|          | 110/10040 [17:36<27:01:40,  9.80s/it]  1%|          | 111/1{'loss': 3.3996, 'grad_norm': 0.3471347689628601, 'learning_rate': 1.970198675496689e-05, 'epoch': 0.48}
+0040 [17:46<27:00:33,  9.79s/it]  1%|          | 112/10040 [17:56<27:11:43,  9.86s/it]  1%|          | 113/10040 [18:05<26:31:10,  9.62s/it]  1%|          | 114/10040 [18:14<26:09:56,  9.49s/it]  1%|          | 115/10040 [18:23<26:00:44,  9.44s/it]  1%|          | 116/10040 [18:33<25:55:31,  9.40s/it]  1%|          | 117/10040 [18:43<26:17:21,  9.54s/it]  1%|          | 118/10040 [18:52<26:19:15,  9.55s/it]  1%|          | 119/10040 [19:02<26:17:35,  9.54s/it]  1%|          | 120/10040 [19:11<26:27:53,  9.60s/it]                                                        1%|          | 120/10040 [19:11<26:27:53,  9.60s/it]  1%|          | 121/10040 [19:20<25:48:30,  9.37s/it]  1%|          | 122/10040 [19:29<25:27:12,  9.24s/it]  1%|          | 123/10040 [19:39<26:16:49,  9.54s/it]  1%|          | 124/10040 [19:49<26:10:17,  9.50s/it]  1%|          | 125/10040 [19:58<26:01:37,  9.45s/it]  1%|▏         | 126/10040 [20:07<25:55:56,  9.42s/it]  1%|▏         | 127/10040 [20:17<25:39:23,  9.32s/{'loss': 3.2658, 'grad_norm': 0.270915687084198, 'learning_rate': 2.1357615894039737e-05, 'epoch': 0.52}
+{'loss': 3.2359, 'grad_norm': 0.26563775539398193, 'learning_rate': 2.3013245033112586e-05, 'epoch': 0.56}
+it]  1%|▏         | 128/10040 [20:25<25:11:35,  9.15s/it]  1%|▏         | 129/10040 [20:35<25:53:12,  9.40s/it]  1%|▏         | 130/10040 [20:45<26:27:01,  9.61s/it]                                                        1%|▏         | 130/10040 [20:45<26:27:01,  9.61s/it]  1%|▏         | 131/10040 [20:55<26:04:40,  9.47s/it]  1%|▏         | 132/10040 [21:03<25:34:21,  9.29s/it]  1%|▏         | 133/10040 [21:13<25:55:59,  9.42s/it]  1%|▏         | 134/10040 [21:23<25:58:54,  9.44s/it]  1%|▏         | 135/10040 [21:32<25:45:25,  9.36s/it]  1%|▏         | 136/10040 [21:42<26:06:06,  9.49s/it]  1%|▏         | 137/10040 [21:51<26:12:56,  9.53s/it]  1%|▏         | 138/10040 [22:00<25:40:28,  9.33s/it]  1%|▏         | 139/10040 [22:10<26:07:36,  9.50s/it]  1%|▏         | 140/10040 [22:20<26:56:41,  9.80s/it]                                                        1%|▏         | 140/10040 [22:20<26:56:41,  9.80s/it]  1%|▏         | 141/10040 [22:30<26:32:16,  9.65s/{'loss': 3.1685, 'grad_norm': 0.1997460126876831, 'learning_rate': 2.4668874172185433e-05, 'epoch': 0.6}
+it]  1%|▏         | 142/10040 [22:39<26:03:40,  9.48s/it]  1%|▏         | 143/10040 [22:48<25:39:16,  9.33s/it]  1%|▏         | 144/10040 [22:57<25:45:13,  9.37s/it]  1%|▏         | 145/10040 [23:07<26:24:39,  9.61s/it]  1%|▏         | 146/10040 [23:17<26:01:23,  9.47s/it]  1%|▏         | 147/10040 [23:27<26:27:05,  9.63s/it]  1%|▏         | 148/10040 [23:36<26:33:22,  9.66s/it]  1%|▏         | 149/10040 [23:45<26:00:14,  9.46s/it]  1%|▏         | 150/10040 [23:54<25:41:12,  9.35s/it]                                                        1%|▏         | 150/10040 [23:54<25:41:12,  9.35s/it]  2%|▏         | 151/10040 [24:04<26:00:23,  9.47s/it]  2%|▏         | 152/10040 [24:15<26:47:48,  9.76s/it]  2%|▏         | 153/10040 [24:24<26:25:09,  9.62s/it]  2%|▏         | 154/10040 [24:33<25:48:17,  9.40s/it]  2%|▏         | 155/10040 [24:42<25:28:28,  9.28s/it]  2%|▏         | 156/10040 [24:51<25:43:45,  9.37s/it]  2%|▏         | 157/10040 [25:02<26:35:58,  9.69s{'loss': 3.1383, 'grad_norm': 0.21130232512950897, 'learning_rate': 2.632450331125828e-05, 'epoch': 0.64}
+{'loss': 3.1135, 'grad_norm': 0.2320493757724762, 'learning_rate': 2.7980132450331125e-05, 'epoch': 0.68}
+/it]  2%|▏         | 158/10040 [25:11<26:33:27,  9.67s/it]  2%|▏         | 159/10040 [25:21<26:06:27,  9.51s/it]  2%|▏         | 160/10040 [25:31<26:54:41,  9.81s/it]                                                        2%|▏         | 160/10040 [25:31<26:54:41,  9.81s/it]  2%|▏         | 161/10040 [25:41<26:47:06,  9.76s/it]  2%|▏         | 162/10040 [25:51<27:16:36,  9.94s/it]  2%|▏         | 163/10040 [26:01<27:05:00,  9.87s/it]  2%|▏         | 164/10040 [26:11<27:08:18,  9.89s/it]  2%|▏         | 165/10040 [26:21<27:16:03,  9.94s/it]  2%|▏         | 166/10040 [26:30<26:40:49,  9.73s/it]  2%|▏         | 167/10040 [26:40<26:48:47,  9.78s/it]  2%|▏         | 168/10040 [26:49<26:37:45,  9.71s/it]  2%|▏         | 169/10040 [26:59<26:14:06,  9.57s/it]  2%|▏         | 170/10040 [27:09<26:28:21,  9.66s/it]                                                        2%|▏         | 170/10040 [27:09<26:28:21,  9.66s/it]  2%|▏         | 171/10040 [27:17<25:51:03,  9.43s{'loss': 3.1165, 'grad_norm': 0.24467146396636963, 'learning_rate': 2.9635761589403975e-05, 'epoch': 0.72}
+/it]  2%|▏         | 172/10040 [27:27<25:53:45,  9.45s/it]  2%|▏         | 173/10040 [27:36<25:50:47,  9.43s/it]  2%|▏         | 174/10040 [27:46<25:41:48,  9.38s/it]  2%|▏         | 175/10040 [27:55<25:41:30,  9.38s/it]  2%|▏         | 176/10040 [28:05<26:00:02,  9.49s/it]  2%|▏         | 177/10040 [28:15<26:35:11,  9.70s/it]  2%|▏         | 178/10040 [28:24<26:24:35,  9.64s/it]  2%|▏         | 179/10040 [28:34<26:41:44,  9.75s/it]  2%|▏         | 180/10040 [28:44<26:30:53,  9.68s/it]                                                        2%|▏         | 180/10040 [28:44<26:30:53,  9.68s/it]  2%|▏         | 181/10040 [28:53<26:00:30,  9.50s/it]  2%|▏         | 182/10040 [29:02<25:12:46,  9.21s/it]  2%|▏         | 183/10040 [29:11<25:03:45,  9.15s/it]  2%|▏         | 184/10040 [29:20<25:24:12,  9.28s/it]  2%|▏         | 185/10040 [29:29<25:24:35,  9.28s/it]  2%|▏         | 186/10040 [29:39<25:26:25,  9.29s/it]  2%|▏         | 187/10040 [29:48<25:20:01,  9.26{'loss': 3.0537, 'grad_norm': 0.21104425191879272, 'learning_rate': 3.1291390728476825e-05, 'epoch': 0.76}
+{'loss': 3.096, 'grad_norm': 0.23114235699176788, 'learning_rate': 3.294701986754967e-05, 'epoch': 0.8}
+s/it]  2%|▏         | 188/10040 [29:58<25:36:56,  9.36s/it]  2%|▏         | 189/10040 [30:07<25:28:42,  9.31s/it]  2%|▏         | 190/10040 [30:15<24:51:28,  9.09s/it]                                                        2%|▏         | 190/10040 [30:15<24:51:28,  9.09s/it]  2%|▏         | 191/10040 [30:25<25:13:35,  9.22s/it]  2%|▏         | 192/10040 [30:34<25:11:34,  9.21s/it]  2%|▏         | 193/10040 [30:43<25:10:24,  9.20s/it]  2%|▏         | 194/10040 [30:53<25:37:52,  9.37s/it]  2%|▏         | 195/10040 [31:02<25:45:44,  9.42s/it]  2%|▏         | 196/10040 [31:11<25:19:59,  9.26s/it]  2%|▏         | 197/10040 [31:21<25:28:06,  9.31s/it]  2%|▏         | 198/10040 [31:30<24:58:12,  9.13s/it]  2%|▏         | 199/10040 [31:39<25:24:06,  9.29s/it]  2%|▏         | 200/10040 [31:49<25:41:13,  9.40s/it]                                                        2%|▏         | 200/10040 [31:49<25:41:13,  9.40s/it]  2%|▏         | 201/10040 [31:58<25:09:42,  9.21

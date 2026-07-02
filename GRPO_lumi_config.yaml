@@ -1,0 +1,121 @@
+# LUMI-safe GRPO config template for qwen2_audio_manual_grpo_lumi.py
+# Paths may use $WORK because the patched script expands environment variables.
+
+model:
+  base_model_id: Qwen/Qwen2-Audio-7B-Instruct
+
+  # This must directly contain adapter_config.json.
+  # If your SFT checkpoint is elsewhere, change this path.
+  sft_checkpoint_dir: /scratch/project_465002706/abdelram/checkpoints/qwen2_audio_lora_V1/checkpoint-5325
+
+  # Usually use the same directory as the SFT checkpoint if you saved the processor there.
+  # If that directory has tokenizer_config.json/tokenizer.json, the script will use it.
+  processor_dir: /scratch/project_465002706/abdelram/checkpoints/qwen2_audio_lora_V1
+
+  output_dir: $WORK/checkpoints/qwen2_audio_grpo_lumi_adv_timestamp
+
+  # Keep false on LUMI unless you explicitly built/tested ROCm-compatible bitsandbytes.
+  use_4bit: false
+  bf16: true
+  gradient_checkpointing: true
+
+data:
+  train_config: $WORK/code/emote/train_datasets.json
+  sr: 16000
+
+  # Start lower if you hit OOM, then increase to 30.0 later.
+  max_seconds: 30.0
+  timestamp_step: 0.25
+
+  cache_dir: $WORK/cached_audio_manual_grpo
+  max_train_samples: null
+
+augmentation:
+  # Disable for the first LUMI debug run to reduce memory/sequence length variation.
+  augment_edge_audio: true
+  pad_min_seconds: 0.5
+  pad_max_seconds: 2.0
+  pad_modes: ["silence", "noise"]
+  noise_std: 0.003
+
+training:
+  seed: 42
+  num_epochs: 1
+  learning_rate: 1.0e-6
+  grad_accum_steps: 4
+  max_grad_norm: 1.0
+
+  # One completion per GPU gives group size = 8 on an 8-GPU node.
+  # Increase only after the first stable run.
+  num_generations_per_gpu: 2
+  max_new_tokens: 500
+  temperature: 0.9
+  top_p: 0.95
+
+  log_every_steps: 10
+  save_every_steps: 250
+
+  mixed_precision: bf16
+  ddp_find_unused_parameters: true
+  process_group_timeout_sec: 7200
+
+grpo:
+  min_advantage_std: 0.05
+  min_reward_range: 0.02
+
+kl:
+  # Disable first because the reference model roughly doubles memory.
+  # Turn on after the policy-only GRPO run is stable.
+  use_kl_penalty: true
+  use_non_negative_kl: true
+  beta: 0.01
+
+rewards:
+  format_weight: 0.10
+  timestamp_weight: 0.40
+  emotion_weight: 0.25
+  speech_weight: 0.15
+  tone_weight: 0.20
+  max_allowed_wer: 0.10
+  timestamp_total_error_tolerance_sec: 1.0
+
+  # Keep this on CPU to avoid taking GPU memory from Qwen.
+  tone_encoder_model: BAAI/bge-large-en-v1.5
+  tone_encoder_device: cpu
+
+eval:
+  enabled: true
+  config_path: $WORK/code/emote/eval_datasets.json
+  cache_dir: $WORK/cached_eval_audio_manual_grpo
+  output_dir: $WORK/checkpoints/qwen2_audio_manual_grpo_lumi/devset_eval
+
+  # Do not evaluate before training starts for the first run.
+  initial_eval: false
+
+  every_steps: 500
+  max_samples_per_dataset: 400
+  max_new_tokens: 120
+  timestamp_tolerance: 0.25
+  print_first: 3
+
+  # LUMI-safe behavior: do not kill the whole job for a bad eval file/sample.
+  strict_config: false
+  skip_bad_samples: true
+
+wandb:
+  enabled: true
+  project: lumi-grpo
+  entity: null
+  run_name: qwen2-audio-grpo-lumi-adv
+  tags: ["lumi", "grpo", "qwen2-audio"]
+  mode: online
+  dir: $WORK/wandb
+  log_every_steps: 10
+  log_completions_every_steps: 250
+
+lumi:
+  force_no_4bit: true
+  allow_4bit: false
+  per_rank_cache: true
+  empty_cache_every_steps: 20
+  empty_cache_before_eval: true
