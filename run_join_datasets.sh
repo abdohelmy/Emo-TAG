@@ -13,6 +13,5 @@ srun \
     --bind /scratch:/scratch \
     "$SIF" \
     bash -lc '
-      cd /scratch/project_465002706/abdelram/code/emote
       python join_datasets.py
     '

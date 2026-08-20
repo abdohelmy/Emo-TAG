@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=56
 #SBATCH --mem=480G
 #SBATCH --time=46:00:00
-#SBATCH --output=logs/lumi_grpo222adv.out
+#SBATCH --output=logs/lumi_grpo_multiple_triple.out
 
 set -euo pipefail
 
@@ -64,6 +64,6 @@ cd \$CODE_DIR
 python -m torch.distributed.run \
   --standalone \
   --nproc_per_node=8 \
-  grpo_lumi_eval.py \
+  grpo_multiple.py \
   --config GRPO_lumi_config.yaml
 "
