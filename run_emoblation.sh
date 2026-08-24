@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=56
 #SBATCH --mem=480G
 #SBATCH --time=47:00:00
-#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-tone-timestamp.out
+#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-speech-timestamp-latest.out
 
 set -euo pipefail
 
@@ -37,7 +37,7 @@ export WANDB_API_KEY="wandb_v1_7CKDuujFGw4ixUwAz1GFBlGShLY_CIgcgQAxVn0EkV6msH5JL
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # Update CODE_DIR if your files are in $WORK/code rather than $WORK/code/emote.
-export TRAIN_CONFIG=$CODE_DIR/train_datasets.json
+export TRAIN_CONFIG=$CODE_DIR/train_datasets_ordered.json
 export EVAL_CONFIG=$CODE_DIR/eval_datasets.json
 export CACHE_AUDIO_DIR=$WORK/cached_audio
 export CACHE_EVAL_AUDIO_DIR=$WORK/cached_eval_audio
@@ -48,7 +48,7 @@ export SEED=42
 # LUMI/ROCm-safe defaults. Increase only after this runs reliably.
 export USE_4BIT=false
 export BF16=true
-export PER_DEVICE_TRAIN_BATCH_SIZE=4
+export PER_DEVICE_TRAIN_BATCH_SIZE=6
 export GRADIENT_ACCUMULATION_STEPS=4
 export DATALOADER_NUM_WORKERS=3
 export DATALOADER_PIN_MEMORY=false
@@ -94,8 +94,8 @@ export TIMESTAMP_DISTANCE_COEFF_MAX=3.0
 
 
 ####### Experiments parameters
-export WANDB_RUN_NAME=Emo-Chrono-proj-tone-timestamp
-export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-tone-timestamp
+export WANDB_RUN_NAME=Emo-Chrono-proj-speech-timestamp-latest
+export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-speech-timestamp-latest
 export TRAIN_MULTI_MODAL_PROJECTOR=true
 export TIMESTAMP_DISTANCE_COEFF_ENABLED=false
 export SINGLE_SPAN_DATASET_WARMUP_EPOCHS=15
@@ -108,10 +108,12 @@ export START_TIMESTAMP_LOSS_WEIGHT=0.0
 export END_TIMESTAMP_LOSS_WEIGHT=0.0
 
 
+export LORA_PLACEMENT=llm_audio_encoder
+
 # export AUDIO_PATH_MODE="original_audio_path"
 # export TARGET_MODE="timestamp_emotion"
 # export TARGET_MODE="speech_timestamp_emotion"
-export TARGET_MODE="tone_timestamp_emotion"
+export TARGET_MODE="SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT"
 
 export SPEECH_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer speech before emotion.\n- Follow the requested output format exactly.'
 export SPEECH_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s speech, then output the final emotion label.\n\nOutput exactly in this format:\n[speech] <speakerX>: "transcript"\n[emotion] emotion label.\n\nRequirements:\n- The emotion label must be the final affective interpretation of the audio.'
