@@ -113,7 +113,7 @@ export LORA_PLACEMENT=llm_audio_encoder
 # export AUDIO_PATH_MODE="original_audio_path"
 # export TARGET_MODE="timestamp_emotion"
 # export TARGET_MODE="speech_timestamp_emotion"
-export TARGET_MODE="SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT"
+export TARGET_MODE="speech_timestamp_emotion"
 
 export SPEECH_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer speech before emotion.\n- Follow the requested output format exactly.'
 export SPEECH_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s speech, then output the final emotion label.\n\nOutput exactly in this format:\n[speech] <speakerX>: "transcript"\n[emotion] emotion label.\n\nRequirements:\n- The emotion label must be the final affective interpretation of the audio.'
