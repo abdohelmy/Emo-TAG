@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=56
 #SBATCH --mem=480G
 #SBATCH --time=47:00:00
-#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-speech-timestamp-latest.out
+#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-mask-concrete-0.7_lastest.out
 
 set -euo pipefail
 
@@ -37,7 +37,7 @@ export WANDB_API_KEY="wandb_v1_7CKDuujFGw4ixUwAz1GFBlGShLY_CIgcgQAxVn0EkV6msH5JL
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # Update CODE_DIR if your files are in $WORK/code rather than $WORK/code/emote.
-export TRAIN_CONFIG=$CODE_DIR/train_datasets_ordered.json
+export TRAIN_CONFIG=$CODE_DIR/train_datasets_sent.json
 export EVAL_CONFIG=$CODE_DIR/eval_datasets.json
 export CACHE_AUDIO_DIR=$WORK/cached_audio
 export CACHE_EVAL_AUDIO_DIR=$WORK/cached_eval_audio
@@ -84,36 +84,44 @@ export WANDB_PROJECT=LUMI_QWEN
 export NCCL_DEBUG=WARN
 export TORCH_DISTRIBUTED_DEBUG=DETAIL
 
-export NUM_TRAIN_EPOCHS=100
+export NUM_TRAIN_EPOCHS=60
+export PER_DEVICE_EVAL_BATCH_SIZE=16
 
 
 # Enable the revised argmax-based timestamp-distance policy from epoch 20.
-export TIMESTAMP_DISTANCE_COEFF_PIVOT_SEC=0.5
-export TIMESTAMP_DISTANCE_COEFF_MIN=0.5
-export TIMESTAMP_DISTANCE_COEFF_MAX=3.0
+# export TIMESTAMP_DISTANCE_COEFF_PIVOT_SEC=0.5
+# export TIMESTAMP_DISTANCE_COEFF_MIN=0.5
+# export TIMESTAMP_DISTANCE_COEFF_MAX=3.0
 
 
 ####### Experiments parameters
-export WANDB_RUN_NAME=Emo-Chrono-proj-speech-timestamp-latest
-export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-speech-timestamp-latest
-export TRAIN_MULTI_MODAL_PROJECTOR=true
-export TIMESTAMP_DISTANCE_COEFF_ENABLED=false
-export SINGLE_SPAN_DATASET_WARMUP_EPOCHS=15
-export EMOTION_LOSS_WARMUP_EPOCHS=100 #13
-export TIMESTAMP_LOSS_WARMUP_EPOCHS=100 #25
-export TIMESTAMP_DISTANCE_COEFF_WARMUP_EPOCHS=100
-export SFT_LOSS_WEIGHT=1.0
-export EMOTION_LOSS_WEIGHT=0.0
-export START_TIMESTAMP_LOSS_WEIGHT=0.0
-export END_TIMESTAMP_LOSS_WEIGHT=0.0
+export WANDB_RUN_NAME=Emo-Chrono-proj-mask-concrete-0.7_lastest
+export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-mask-concrete-0.7_lastest
+# export TRAIN_MULTI_MODAL_PROJECTOR=true
+# export TIMESTAMP_DISTANCE_COEFF_ENABLED=false
+# export SINGLE_SPAN_DATASET_WARMUP_EPOCHS=15
+# export EMOTION_LOSS_WARMUP_EPOCHS=100 #13
+# export TIMESTAMP_LOSS_WARMUP_EPOCHS=100 #25
+# export TIMESTAMP_DISTANCE_COEFF_WARMUP_EPOCHS=100
+# export SFT_LOSS_WEIGHT=1.0
+# export EMOTION_LOSS_WEIGHT=0.0
+# export START_TIMESTAMP_LOSS_WEIGHT=0.0
+# export END_TIMESTAMP_LOSS_WEIGHT=0.0
 
 
 export LORA_PLACEMENT=llm_audio_encoder
 
+
+
+# speech_timestamp_sentiment_emotion
 # export AUDIO_PATH_MODE="original_audio_path"
 # export TARGET_MODE="timestamp_emotion"
 # export TARGET_MODE="speech_timestamp_emotion"
-export TARGET_MODE="speech_timestamp_emotion"
+# export TARGET_MODE="speech_timestamp_sentiment_emotion"
+# export TARGET_MODE="speech_timestamp_emotion"
+# export TARGET_MODE="tone_timestamp_emotion"
+export TARGET_MODE="speech_timestamp_tone_emotion"
+
 
 export SPEECH_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer speech before emotion.\n- Follow the requested output format exactly.'
 export SPEECH_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s speech, then output the final emotion label.\n\nOutput exactly in this format:\n[speech] <speakerX>: "transcript"\n[emotion] emotion label.\n\nRequirements:\n- The emotion label must be the final affective interpretation of the audio.'
@@ -126,11 +134,67 @@ export SPEECH_TIMESTAMP_EMOTION_USER_PROMPT=$'Analyze the input audio and genera
 export TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer tone before emotion.\n- Use timestamp tokens exactly as provided.\n- Follow the requested output format exactly.'
 
 export TONE_TIMESTAMP_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s tone, then output the final emotion label.\n\nOutput exactly in this format:\n[tone] <speakerX>: "tone description" from <|0.00|>s to <|0.25|>s,\n[emotion] emotion label.\n\nRequirements:\n- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n- The emotion label must be the final affective interpretation of the audio.'
+
+
+export SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer speech and tone before emotion.\n- Use timestamp tokens exactly as provided.\n- Follow the requested output format exactly.'
+
+export SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s speech and tone, then output the final emotion label.\n\nOutput exactly in this format:\n[speech] <speakerX>: "transcript" from <|0.00|>s to <|0.25|>s, [tone] tone description, [emotion] emotion label.\n\nRequirements:\n- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n- The tone description must describe the speaker’s audible vocal characteristics.\n- The emotion label must be the final affective interpretation of the audio.'
+
+export SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT=$'You are an affective audio expert in emotion recognition.\n\nGuidelines:\n- Focus only on the audio.\n- Infer speech before sentiment and emotion.\n- Use timestamp tokens exactly as provided.\n- Follow the requested output format exactly.'
+
+export SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT=$'Analyze the input audio and generate one structured annotation for emotion recognition.\n\nFirst determine the speaker’s speech, then output the sentiment and final emotion label.\n\nOutput exactly in this format:\n[speech] <speakerX>: "transcript" from <|0.00|>s to <|0.25|>s, [sentiment] sentiment label, [emotion] emotion label.\n\nRequirements:\n- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n- The emotion label sentiment label must be the final affective interpretation of the audio..'
+
+
+###################################
+
+
+# sft	Standard next-token CE over every target token
+# emotion	Restricted emotion CE only
+# timestamp	Start and end timestamp CE only
+# sft_emotion	SFT + emotion CE
+# sft_timestamp	SFT + timestamp CE
+# emotion_timestamp	Emotion CE + timestamp CE, without SFT
+# sft_emotion_timestamp    SFT + emotion CE + timestamp CE
+
+export LOSS_MODE=sft_emotion_timestamp
+
+export SFT_LOSS_WEIGHT=1.0
+export TIMESTAMP_LOSS_WEIGHT=0.25
+export START_TIMESTAMP_LOSS_WEIGHT=0.25
+export END_TIMESTAMP_LOSS_WEIGHT=0.25
+export EMOTION_LOSS_WEIGHT=1.5
+
+
+export TIMESTAMP_DISTANCE_COEFF_ENABLED=true
+export TIMESTAMP_DISTANCE_COEFF_PIVOT_SEC=0.75
+export TIMESTAMP_DISTANCE_COEFF_MIN=0.25
+export TIMESTAMP_DISTANCE_COEFF_MAX=4.0
+
+export VANILLA_SFT_WARMUP_EPOCHS=3.0
+export TIMESTAMP_LOSS_WARMUP_EPOCHS=3.0
+export EMOTION_LOSS_WARMUP_EPOCHS=3.0
+export SINGLE_SPAN_DATASET_WARMUP_EPOCHS=13
+
+export EMOTION_SINGLE_SPAN_INITIAL_WEIGHT=0.25
+export MULTI_SPAN_AUX_LOSS_DISABLED_EPOCHS=2.0
+export MULTI_SPAN_AUX_LOSS_RAMP_EPOCHS=5.0
+export EMOTION_MULTI_SPAN_INITIAL_WEIGHT=0.5
+export TIMESTAMP_MULTI_SPAN_INITIAL_WEIGHT=0.1
+export MODALITY_MASK_START_EPOCH=3.0
+
+
+export MODALITY_MASK_PROBABILITY=0.70
+
+export MODALITY_MASK_TONE_ONLY_PROBABILITY=0.7
+export MODALITY_MASK_TONE_AUDIO_PROBABILITY=0.0
+export MODALITY_MASK_TONE_SPEECH_PROBABILITY=0.3
+
+
 #CAREFUL YOU COMMENTED THE AUDIOPATH
 srun singularity exec "$SIF" bash -c "
 source $WORK/envs/qwen-audio-env/bin/activate
 cd $CODE_DIR
-python -m torch.distributed.run --standalone --nproc_per_node=8 ablation_training.py
+python -m torch.distributed.run --standalone --nproc_per_node=8 ablation_new_aux.py
 "
 # CUDA_VISIBLE_DEVICES=0 python  qwen_triple_loss_multiple.py
 # python -m torch.distributed.run --standalone --nproc_per_node=8 qwen_triple_loss_multiple.py

@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=56
 #SBATCH --mem=480G
 #SBATCH --time=47:00:00
-#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-mask-0.4-60-new-mafw.out
+#SBATCH --output=logs/%x-%j_Emo-Chrono-proj-mask-0.4-60-0-cont.out
 
 set -euo pipefail
 
@@ -48,7 +48,7 @@ export SEED=42
 # LUMI/ROCm-safe defaults. Increase only after this runs reliably.
 export USE_4BIT=false
 export BF16=true
-export PER_DEVICE_TRAIN_BATCH_SIZE=5
+export PER_DEVICE_TRAIN_BATCH_SIZE=6
 export GRADIENT_ACCUMULATION_STEPS=4
 export DATALOADER_NUM_WORKERS=3
 export DATALOADER_PIN_MEMORY=false
@@ -90,8 +90,8 @@ export TIMESTAMP_DISTANCE_COEFF_MAX=4.0
 export NUM_TRAIN_EPOCHS=60 #60
 
 ####### Experiments parameters
-export WANDB_RUN_NAME=Emo-Chrono-proj-mask-0.4-60-new-mafw
-export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-mask-0.4-60-new-mafw
+export WANDB_RUN_NAME=Emo-Chrono-proj-mask-0.4-60-0-cont
+export OUTPUT_DIR=$WORK/checkpoints/Emo-Chrono-proj-mask-0.4-60-0-cont
 export TRAIN_MULTI_MODAL_PROJECTOR=true
 export TIMESTAMP_DISTANCE_COEFF_ENABLED=true #true
 export SINGLE_SPAN_DATASET_WARMUP_EPOCHS=13 #13
@@ -116,7 +116,7 @@ export MODALITY_MASK_PROBABILITY=0.40
 export MODALITY_MASK_TONE_ONLY_PROBABILITY=0.60
 export MODALITY_MASK_TONE_AUDIO_PROBABILITY=0.1
 export MODALITY_MASK_TONE_SPEECH_PROBABILITY=0.30
-# export CHECKPOINT="/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-lora-emov_new-proj_ordered-overlap-0.4mask-cont/checkpoint-11000"
+export CHECKPOINT="/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-mask-0.4-60-new-0/checkpoint-4000"
 
 srun singularity exec "$SIF" bash -c "
 source $WORK/envs/qwen-audio-env/bin/activate
