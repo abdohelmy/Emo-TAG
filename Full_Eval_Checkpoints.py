@@ -11800,7 +11800,8 @@ EMOTION_MAP = {
     "happiness": "happiness",
     "happy": "happiness",
     "joy": "happiness",
-    "excitement": "excitement",
+    # "excitement": "excitement",
+    "excitement": "happiness",
     "disgusted": "disgust",
     "amused": "happiness",
     "surprise": "surprise",
@@ -11808,6 +11809,11 @@ EMOTION_MAP = {
     "disgust": "disgust",
     "other": "other",
     "sleepy": "other",
+    "worried": "other",
+    "contempt": "other",
+    "anxiety": "other",
+    "helplessness": "other",
+    "disappointment": "other",
     "unknown": "unknown",
 }
 
@@ -14492,11 +14498,9 @@ def main() -> None:
         raise SystemExit("--batch_size must be at least 1")
     setup_single_gpu(args.gpu_id)
 
-    default_checkpoints = [
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-lora-emov_new-proj_ordered-overlap-0.4mask-cont-cont/checkpoint-12000",
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-lora-emov_new-proj_ordered-overlap-0.4mask-warm5-single10-cont-cont/checkpoint-11000",
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-lora-emov_new-proj_ordered-overlap-0.4mask-warm10-cont-cont/checkpoint-11000",
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-lora-emov_new-proj_ordered-overlap-deafult-final-cont-cont/checkpoint-12000",
+    default_checkpoints = ["/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-concrete_default/checkpoint-4000",
+"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-mask-concerete-1/checkpoint-5000",
+"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-1-defwmafw/checkpoint-5000",
   ]
     checkpoints = parse_checkpoint_list(args.checkpoints) or default_checkpoints
     if not checkpoints:
