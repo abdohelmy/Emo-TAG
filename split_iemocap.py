@@ -1,21 +1,29 @@
+"""Split IEMOCAP JSONL annotations, reserving Session 05 for testing."""
+import argparse
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-input_file = "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/iemocap_insertion_rejection_final/iemocap_followup_thinker_acoustic_validated_minimal_fixed.jsonl"
-train_file = "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/iemocap_insertion_rejection_final/iemocap_train_fixed.jsonl"
-test_file = "/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/iemocap_insertion_rejection_final/iemocap_test_removal.jsonl"
 
-with open(input_file, "r", encoding="utf-8") as fin, \
-     open(train_file, "w", encoding="utf-8") as ftrain, \
-     open(test_file, "w", encoding="utf-8") as ftest:
+def split(source, train, test):
+    if len({p.resolve() for p in (source, train, test)}) != 3:
+        raise ValueError("Input and output paths must be distinct")
+    for path in (train, test):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=train.parent) as a, TemporaryDirectory(dir=test.parent) as b:
+        training, testing = Path(a) / "train", Path(b) / "test"
+        with source.open(encoding="utf-8") as rows, training.open("w", encoding="utf-8") as tr, testing.open("w", encoding="utf-8") as te:
+            for line in rows:
+                if line.strip():
+                    dest = te if json.loads(line).get("id", "").startswith("Ses05") else tr
+                    dest.write(line.rstrip("\n") + "\n")
+        training.replace(train)
+        testing.replace(test)
 
-    for line in fin:
-        if not line.strip():
-            continue
 
-        row = json.loads(line)
-        row_id = row.get("id", "")
-
-        if row_id.startswith("Ses05"):
-            ftest.write(json.dumps(row, ensure_ascii=False) + "\n")
-        else:
-            ftrain.write(json.dumps(row, ensure_ascii=False) + "\n")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("input", "train", "test"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    split(args.input, args.train, args.test)

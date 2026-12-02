@@ -1,72 +1,67 @@
 [
-
-{
+  {
     "name": "MME-Emotion-ER_Lab",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed/jsonl/MME-Emotion-ER_Lab.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed"
+    "jsonl_path": "data/MME-Emotion_processed/jsonl/MME-Emotion-ER_Lab.jsonl",
+    "audio_root": "data/MME-Emotion_processed"
   },
   {
     "name": "MME-Emotion-ER_Wild",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed/jsonl/MME-Emotion-ER_Wild.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed"
+    "jsonl_path": "data/MME-Emotion_processed/jsonl/MME-Emotion-ER_Wild.jsonl",
+    "audio_root": "data/MME-Emotion_processed"
   },
-
-    {
+  {
     "name": "MME-Emotion-Noise_ER",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed/jsonl/MME-Emotion-Noise_ER.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/MME-Emotion_processed"
+    "jsonl_path": "data/MME-Emotion_processed/jsonl/MME-Emotion-Noise_ER.jsonl",
+    "audio_root": "data/MME-Emotion_processed"
   },
-      {
+  {
     "name": "MELD-test-raw",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_test/MELD_test.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/"
+    "jsonl_path": "data/meld_test/MELD_test.jsonl",
+    "audio_root": "data/"
   },
   {
     "name": "IEMOCAP-test-cleaned",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_final_Gold/iemocap_test.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/"
+    "jsonl_path": "data/iemocap_final_Gold/iemocap_test.jsonl",
+    "audio_root": "data/"
   },
   {
     "name": "MELD-test-cleaned",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_test_final_GOLD/meld_hybrid_pause_aware_audio_timeline.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/"
+    "jsonl_path": "data/meld_test_final_GOLD/meld_hybrid_pause_aware_audio_timeline.jsonl",
+    "audio_root": "data/"
   },
   {
     "name": "IEMOCAP-test-raw",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_test/iemocap_test.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/iemocap_test/"
+    "jsonl_path": "data/iemocap_test/iemocap_test.jsonl",
+    "audio_root": "data/iemocap_test/"
   },
   {
     "name": "IEMOCAP-test-multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_multiple/iemocap_multiple_test_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/iemocap_multiple"
+    "jsonl_path": "data/iemocap_multiple/iemocap_multiple_test_final.jsonl",
+    "audio_root": "data/iemocap_multiple"
   },
-   {
+  {
     "name": "IEMOCAP-test-overlap",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_multiple/iemocap_overlap_test_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/iemocap_multiple"
+    "jsonl_path": "data/iemocap_multiple/iemocap_overlap_test_final.jsonl",
+    "audio_root": "data/iemocap_multiple"
   },
   {
     "name": "MELD-test-multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_multiple/meld_multiple_test_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/meld_multiple"
-  }
-  ,
+    "jsonl_path": "data/meld_multiple/meld_multiple_test_final.jsonl",
+    "audio_root": "data/meld_multiple"
+  },
   {
     "name": "MELD-test-overlap",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_multiple/meld_overlap_test_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/meld_multiple"
-  }
-  ,
+    "jsonl_path": "data/meld_multiple/meld_overlap_test_final.jsonl",
+    "audio_root": "data/meld_multiple"
+  },
   {
     "name": "iemocap-noisy",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_overlap5/iemocap_overlap_samples.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/"
-  }
-  ,
+    "jsonl_path": "data/iemocap_overlap5/iemocap_overlap_samples.jsonl",
+    "audio_root": "data/"
+  },
   {
     "name": "MELD-noisy",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_overlap/meld_overlap_samples.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/"
+    "jsonl_path": "data/meld_overlap/meld_overlap_samples.jsonl",
+    "audio_root": "data/"
   }
 ]

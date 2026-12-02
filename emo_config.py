@@ -132,7 +132,7 @@ class UnifiedEmotionConfig:
             6: 5, # Disgust -> Disgust
             7: 4, # Fear -> Fear
             
-            # String variants (just in case your CSV is pre-processed)
+            # Optional string labels for preprocessed CSVs.
             # 'happiness': 1,
             # 'sadness': 2,
             # 'neutral': 0,

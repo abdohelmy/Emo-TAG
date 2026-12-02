@@ -12,6 +12,4 @@ srun \
   singularity exec \
     --bind /scratch:/scratch \
     "$SIF" \
-    bash -lc '
-      python join_datasets.py
-    '
+    python join_datasets.py "$@"

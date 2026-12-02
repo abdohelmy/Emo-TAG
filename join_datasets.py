@@ -1,145 +1,57 @@
-#!/usr/bin/env python3
+"""Combine JSONL annotations and write a training manifest for the merged file."""
+import argparse
 import json
-from pathlib import Path, PurePosixPath
-from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
-COMMON_AUDIO_ROOT = Path("/scratch/project_465002706/abdelram/data")
-
-DATASETS = [
-    {
-        "name": "IEMOCAP",
-        "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_final_Gold/iemocap_train.jsonl",
-    },
-    {
-        "name": "MAFW",
-        "jsonl_path": "/scratch/project_465002706/abdelram/data/MAFW_GOLD/mafw_train_audio_timeline_qwen_wer.jsonl",
-    },
-    {
-        "name": "MELD",
-        "jsonl_path": "/scratch/project_465002706/abdelram/data/MELD_GOLD_train_final_tone_batch/meld_hybrid_pause_aware_audio_timeline.jsonl",
-    },
-    {
-        "name": "DFEW",
-        "jsonl_path": "/scratch/project_465002706/abdelram/data/DFEW_GOLD/dfew_train_audio_timeline_qwen_wer.jsonl",
-    },
-    {
-        "name": "Emov-DB",
-        "jsonl_path": "/scratch/project_465002706/abdelram/data/emovdb_GOLD/emovdb_all_hybrid_pause_aware_audio_timeline.jsonl",
-    },
-]
-
-OUTPUT_JSONL = "/scratch/project_465002706/abdelram/data/all_datasets_train.jsonl"
-OUTPUT_CONFIG = "/scratch/project_465002706/abdelram/data/all_datasets_train_config.json"
-
-
-def normalize_audio_path(audio_path: str, audio_root: Path) -> str:
-    """
-    Convert audio_path to be relative to COMMON_AUDIO_ROOT.
-
-    Examples:
-    /scratch/project_465002706/abdelram/data/MELD/file.wav
-    -> MELD/file.wav
-
-    MELD/file.wav
-    -> MELD/file.wav
-    """
-    if not audio_path:
-        return audio_path
-
-    audio_path = str(audio_path).strip()
-    p = Path(audio_path)
-
-    if p.is_absolute():
-        try:
-            return p.relative_to(audio_root).as_posix()
-        except ValueError:
-            raise ValueError(
-                f"Audio path is absolute but not under audio_root:\n"
-                f"  audio_path: {audio_path}\n"
-                f"  audio_root: {audio_root}"
-            )
-
-    # Keep relative paths relative, but normalize slashes like ./x or a//b.
-    return PurePosixPath(audio_path).as_posix()
+def merge(manifest, audio_root, output, output_config):
+    datasets = json.loads(manifest.read_text())
+    audio_root = audio_root.resolve()
+    sources = {Path(ds["jsonl_path"]).resolve() for ds in datasets} | {manifest.resolve()}
+    destinations = {output.resolve(), output_config.resolve()}
+    if not datasets or sources & destinations or len(destinations) != 2:
+        raise ValueError("Provide at least one dataset and distinct input and output paths")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output_config.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with TemporaryDirectory(dir=output.parent) as tmp, TemporaryDirectory(dir=output_config.parent) as cfg_tmp:
+        merged = Path(tmp) / "records"
+        with merged.open("w", encoding="utf-8") as dest:
+            for ds in datasets:
+                source = Path(ds["jsonl_path"])
+                root = Path(ds.get("audio_root") or source.parent)
+                with source.open(encoding="utf-8") as rows:
+                    for line in rows:
+                        if not line.strip():
+                            continue
+                        row = json.loads(line)
+                        row.pop("instruction", None)
+                        row.setdefault("dataset", ds["name"])
+                        if row.get("audio_path"):
+                            audio = (root / row["audio_path"]).resolve()
+                            row["audio_path"] = audio.relative_to(audio_root).as_posix()
+                            if not audio.is_file():
+                                print(f"Missing audio file: {audio}")
+                        dest.write(json.dumps(row, ensure_ascii=False) + "\n")
+                        count += 1
+        config = Path(cfg_tmp) / "manifest"
+        config.write_text(json.dumps([{"name": "ALL", "jsonl_path": str(output.resolve()),
+                                       "audio_root": str(audio_root)}], indent=2) + "\n")
+        merged.replace(output)
+        config.replace(output_config)
+    return count
 
 
 def main():
-    output_path = Path(OUTPUT_JSONL)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    counts = Counter()
-    total = 0
-    missing_audio_paths = 0
-    missing_audio_files = 0
-
-with output_path.open("w", encoding="utf-8") as fout:
-    for ds in DATASETS:
-        dataset_name = ds["name"]
-        jsonl_path = Path(ds["jsonl_path"])
-
-        if not jsonl_path.exists():
-            raise FileNotFoundError(f"Missing JSONL file: {jsonl_path}")
-
-        with jsonl_path.open("r", encoding="utf-8") as fin:
-            for line_idx, line in enumerate(fin, start=1):
-                line = line.strip()
-                if not line:
-                    continue
-
-                row = json.loads(line)
-
-                # Keep all fields, but remove instruction.
-                row.pop("instruction", None)
-
-                # Make sure dataset field is present.
-                row["dataset"] = row.get("dataset", dataset_name)
-
-                if "audio_path" not in row or not row["audio_path"]:
-                    missing_audio_paths += 1
-                else:
-                    row["audio_path"] = normalize_audio_path(
-                        row["audio_path"],
-                        COMMON_AUDIO_ROOT,
-                    )
-
-                    full_audio_path = COMMON_AUDIO_ROOT / row["audio_path"]
-                    if not full_audio_path.exists():
-                        missing_audio_files += 1
-                        print(
-                            f"[WARN] Missing audio file: {full_audio_path} "
-                            f"from {jsonl_path}:{line_idx}"
-                        )
-
-                fout.write(json.dumps(row, ensure_ascii=False) + "\n")
-
-                counts[row["dataset"]] += 1
-                total += 1
-
-    config = [
-        {
-            "name": "ALL",
-            "jsonl_path": str(output_path),
-            "audio_root": str(COMMON_AUDIO_ROOT),
-        }
-    ]
-
-    with open(OUTPUT_CONFIG, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2, ensure_ascii=False)
-
-    print("\nDone.")
-    print(f"Merged JSONL: {OUTPUT_JSONL}")
-    print(f"Config JSON:   {OUTPUT_CONFIG}")
-    print(f"Total rows:    {total}")
-    print("\nRows per dataset:")
-    for name, count in counts.items():
-        print(f"  {name}: {count}")
-
-    if missing_audio_paths:
-        print(f"\n[WARN] Rows missing audio_path: {missing_audio_paths}")
-
-    if missing_audio_files:
-        print(f"[WARN] Audio files not found under {COMMON_AUDIO_ROOT}: {missing_audio_files}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, default=Path("train_datasets.json"))
+    parser.add_argument("--audio-root", type=Path, required=True, help="Common parent of the audio files")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output-config", type=Path, required=True)
+    args = parser.parse_args()
+    count = merge(args.manifest, args.audio_root, args.output, args.output_config)
+    print(f"Wrote {count} records to {args.output}")
 
 
 if __name__ == "__main__":

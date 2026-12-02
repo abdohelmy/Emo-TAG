@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Local runtime outputs and credentials.
+logs/
+wandb/
+checkpoints/
+hf_cache/
+pip_cache/
+cached_audio*/
+cached_eval_audio*/
+tmp/
+.env
+.env.*
+!.env.example
+.wandb_key
+
+# Local experiments and prepared data
+/legacy/
+/data/

@@ -1,92 +1,72 @@
 [
   {
     "name": "IEMOCAP",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_final_Gold/iemocap_train_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data"
-  }
-  ,
+    "jsonl_path": "data/iemocap_final_Gold/iemocap_train_final_ordered.jsonl",
+    "audio_root": "data"
+  },
   {
     "name": "MELD",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_train_final_GOLD/meld_train_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data"
-  }
-  ,
+    "jsonl_path": "data/meld_train_final_GOLD/meld_train_final_ordered.jsonl",
+    "audio_root": "data"
+  },
   {
     "name": "IEMOCAP_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_multiple/iemocap_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/iemocap_multiple"
-  }
-  ,
+    "jsonl_path": "data/iemocap_multiple/iemocap_multiple_final.jsonl",
+    "audio_root": "data/iemocap_multiple"
+  },
   {
     "name": "MELD_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_multiple/meld_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/meld_multiple"
-  }
-
-  ,
-    
- {
+    "jsonl_path": "data/meld_multiple/meld_multiple_final.jsonl",
+    "audio_root": "data/meld_multiple"
+  },
+  {
     "name": "Emov-DB",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/emovdb_GOLD/emov_train_ordered.json",
-    "audio_root": "/scratch/project_465002706/abdelram/data"
-  }
-    ,
+    "jsonl_path": "data/emovdb_GOLD/emov_train_ordered.json",
+    "audio_root": "data"
+  },
   {
     "name": "MELD_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_multiple/meld_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/meld_multiple"
-  }
-       
-  ,
+    "jsonl_path": "data/meld_multiple/meld_multiple_final.jsonl",
+    "audio_root": "data/meld_multiple"
+  },
   {
     "name": "emov_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/emovdb_multiple/emovdb_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/emovdb_multiple"
-  }
-
-   ,
+    "jsonl_path": "data/emovdb_multiple/emovdb_multiple_final.jsonl",
+    "audio_root": "data/emovdb_multiple"
+  },
   {
     "name": "MELD-Multiple-overlap",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/meld_multiple/meld_overlap_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data//meld_multiple"
-  }
-   ,
+    "jsonl_path": "data/meld_multiple/meld_overlap_final_ordered.jsonl",
+    "audio_root": "data//meld_multiple"
+  },
   {
     "name": "Iemocap-Multiple-overlap",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/iemocap_multiple/iemocap_overlap_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data//iemocap_multiple"
-  }
-
-   ,
+    "jsonl_path": "data/iemocap_multiple/iemocap_overlap_final_ordered.jsonl",
+    "audio_root": "data//iemocap_multiple"
+  },
   {
     "name": "emov_overlap",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/emovdb_multiple/emovdb_overlap_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/emovdb_multiple"
-  }
-  ,
-    {
+    "jsonl_path": "data/emovdb_multiple/emovdb_overlap_final.jsonl",
+    "audio_root": "data/emovdb_multiple"
+  },
+  {
     "name": "mafw_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/mafw_multiple/mafw_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/mafw_multiple"
-  }
-  ,
+    "jsonl_path": "data/mafw_multiple/mafw_multiple_final.jsonl",
+    "audio_root": "data/mafw_multiple"
+  },
   {
     "name": "dfew_multiple",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/dfew_multiple/dfew_multiple_final.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data/dfew_multiple"
-  }
-  ,
+    "jsonl_path": "data/dfew_multiple/dfew_multiple_final.jsonl",
+    "audio_root": "data/dfew_multiple"
+  },
   {
     "name": "DFEW",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/DFEW_GOLD/dfew_train_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data"
-  }
-
-   ,
+    "jsonl_path": "data/DFEW_GOLD/dfew_train_final_ordered.jsonl",
+    "audio_root": "data"
+  },
   {
     "name": "MAFW",
-    "jsonl_path": "/scratch/project_465002706/abdelram/data/MAFW_GOLD/mafw_train_final_ordered.jsonl",
-    "audio_root": "/scratch/project_465002706/abdelram/data"  
+    "jsonl_path": "data/MAFW_GOLD/mafw_train_final_ordered.jsonl",
+    "audio_root": "data"
   }
-
 ]

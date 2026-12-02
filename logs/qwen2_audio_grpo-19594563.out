@@ -1,7 +1,0 @@
-===== JOB INFO =====
-HOSTNAME=nid005403
-SLURM_JOB_ID=19594563
-WORK=/scratch/project_465002706/abdelram
-CODE_DIR=/scratch/project_465002706/abdelram/code/emote
-SIF=/appl/local/laifs/containers/lumi-multitorch-u24r64f21m43t29-20260124_092648/lumi-multitorch-full-u24r64f21m43t29-20260124_092648.sif
-ls: cannot access '/appl/local/laifs/containers/lumi-multitorch-u24r64f21m43t29-20260124_092648/lumi-multitorch-full-u24r64f21m43t29-20260124_092648.sif': No such file or directory
