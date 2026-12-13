@@ -1,22 +1,23 @@
-from emote.tracking import wandb_enabled
+"""Compare baseline models on single-label emotion prediction."""
+
 import argparse
 import gc
 import json
 import re
 import subprocess
+from collections import Counter, defaultdict
 from pathlib import Path
-from collections import defaultdict, Counter
 
-import numpy as np
 import librosa
+import numpy as np
 import torch
-
 from transformers import (
-    AutoProcessor,
     AutoModel,
+    AutoProcessor,
     Qwen2AudioForConditionalGeneration,
 )
 
+from emote.tracking import wandb_enabled
 
 # Default config
 
@@ -84,7 +85,6 @@ EMOTION_MAP = {
     "angry": "anger",
     "mad": "anger",
     "sadness": "sadness",
-    "sad": "sadness",
     "happiness": "happiness",
     "happy": "happiness",
     "joy": "happiness",
@@ -124,7 +124,6 @@ def clean_text_encoding(text):
 
     replacements = {
         "\u0092": "'",
-        "": "'",
         "‘": "'",
         "’": "'",
         "“": "\"",
@@ -140,10 +139,7 @@ def clean_text_encoding(text):
 
 
 def extract_emotion_from_target_text(text):
-    """
-    Extract gold emotion from your target format:
-        ... [emotion] anger.
-    """
+    """Read the emotion label from a structured training target."""
     if not text:
         return "unknown"
 
@@ -473,10 +469,7 @@ def load_audio(path, sr=16000, max_seconds=30.0):
 
 
 def resolve_media_path(record, audio_root, video_root):
-    """
-    Prefer audio fields first because your eval JSONLs usually already
-    contain extracted/trimmed audio paths.
-    """
+    """Prefer the extracted utterance audio when both a clip and a source video are available."""
     audio_root = Path(audio_root)
     video_root = Path(video_root)
 
@@ -1024,12 +1017,7 @@ def sanitize_wandb_key(text):
 
 
 def wandb_log_summary(summary, step=None, metric_level="compact"):
-    """
-    metric_level:
-      - "compact": log only the scalar metrics you usually compare in charts.
-      - "full": also log per-emotion details. This is intentionally non-default.
-      - "table_only": do not log per-model scalar keys; use wandb_log_final_table().
-    """
+    """Log aggregate scores in compact mode and per-emotion scores in full mode."""
     try:
         import wandb
 

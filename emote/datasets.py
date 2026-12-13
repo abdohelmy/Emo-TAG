@@ -1,10 +1,12 @@
-"""Datasets for audio emotion training."""
+"""Load JSONL datasets and manage the single-span training curriculum."""
 
 import json
 import re
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
+
 from torch.utils.data import Dataset
+
 from .annotations import (
     extract_emotions_from_text,
     extract_timestamp_spans,
@@ -38,6 +40,7 @@ from .config import (
     TIMESTAMP_STEP,
     TIMESTAMP_TARGET_MODES,
 )
+
 
 class AudioJsonlDataset(Dataset):
     def __init__(
@@ -242,6 +245,7 @@ class AudioJsonlDataset(Dataset):
             "num_spans": sample.get("num_spans", 1),
         }
 
+
 class SingleSpanTrainEvalDataset(Dataset):
     """Eval-style view over single-span training samples.
 
@@ -303,13 +307,16 @@ class SingleSpanTrainEvalDataset(Dataset):
             "audio": audio,
         }
 
+
 def safe_name_for_file(name):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "dataset"
+
 
 def warn_or_raise(message, strict=False):
     if strict:
         raise RuntimeError(message)
     print(f"[WARN] {message}")
+
 
 def is_fatal_eval_exception(exc):
     msg = str(exc).lower()
@@ -323,6 +330,7 @@ def is_fatal_eval_exception(exc):
         "distributed",
     ]
     return any(term in msg for term in fatal_terms)
+
 
 class AudioJsonlEvalDataset(Dataset):
     def __init__(
@@ -494,6 +502,7 @@ class AudioJsonlEvalDataset(Dataset):
             **sample,
             "audio": audio,
         }
+
 
 def load_eval_datasets(
     config_path,

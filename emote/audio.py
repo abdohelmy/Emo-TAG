@@ -1,17 +1,15 @@
-"""Audio for audio emotion training."""
+"""Resolve media paths, extract waveforms, and shift target timestamps when padding clips."""
 
 import random
 import subprocess
 from pathlib import Path
-import numpy as np
+
 import librosa
-from .annotations import (
-    shift_timestamp_tokens,
-)
-from .config import (
-    AUDIO_PATH_MODE,
-    TIMESTAMP_STEP,
-)
+import numpy as np
+
+from .config import AUDIO_PATH_MODE, TIMESTAMP_STEP
+from .timestamps import shift_timestamp_tokens
+
 
 def extract_audio(video_path, wav_path, sr=16000):
     video_path = Path(video_path)
@@ -34,12 +32,14 @@ def extract_audio(video_path, wav_path, sr=16000):
 
     return wav_path
 
+
 def load_audio(path, sr=16000, max_seconds=30.0):
     audio, _ = librosa.load(path, sr=sr, mono=True)
     audio = audio.astype(np.float32)
 
     max_len = int(sr * max_seconds)
     return audio[:max_len]
+
 
 def make_pad_audio(duration_sec, sr=16000, mode="silence", noise_std=0.003):
     n = int(round(duration_sec * sr))
@@ -55,6 +55,7 @@ def make_pad_audio(duration_sec, sr=16000, mode="silence", noise_std=0.003):
         ).astype(np.float32)
 
     return np.zeros(n, dtype=np.float32)
+
 
 def add_random_start_end_padding(
     audio,
@@ -130,6 +131,7 @@ def add_random_start_end_padding(
 
     return augmented_audio, shifted_target
 
+
 def resolve_media_path(
     record,
     audio_root,
@@ -160,7 +162,6 @@ def resolve_media_path(
     if audio_path_mode == "original_audio_path":
         audio_fields = original_audio_fields + target_audio_fields
     else:
-        # Existing JSON path logic from the original script.
         audio_fields = target_audio_fields + original_audio_fields
 
     video_fields = [

@@ -1,37 +1,29 @@
-"""Collator for audio emotion training."""
+"""Batch audio and text while aligning loss masks to expanded audio tokens."""
 
-from .backbones import audio_token_for
 from collections import defaultdict
+
 import torch
+
 from .annotations import (
     find_emotion_label_char_spans,
     find_sentiment_label_char_spans,
     find_speech_token_char_spans,
     find_timestamp_start_end_char_spans,
     find_tone_token_char_spans,
-    make_timestamp_tokens,
     parse_ts_token,
 )
+from .backbones import audio_token_for
 from .config import (
     EMOTION_AUXILIARY_LABELS,
     EMOTION_MAP,
     MAX_SECONDS,
-    SPEECH_EMOTION_SYSTEM_PROMPT,
-    SPEECH_EMOTION_USER_PROMPT,
-    SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT,
-    SPEECH_TIMESTAMP_EMOTION_USER_PROMPT,
-    SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT,
-    SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT,
-    SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT,
-    SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT,
+    PROMPTS_BY_MODE,
     TARGET_MODE,
-    TIMESTAMP_EMOTION_SYSTEM_PROMPT,
-    TIMESTAMP_EMOTION_USER_PROMPT,
     TIMESTAMP_STEP,
-    TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT,
-    TONE_TIMESTAMP_EMOTION_USER_PROMPT,
     USE_EMOTION_LOSS,
 )
+from .timestamps import make_timestamp_tokens
+
 
 class QwenAudioCollator:
     def __init__(
@@ -66,26 +58,9 @@ class QwenAudioCollator:
                 continue
             self.timestamp_id_to_value[token_id] = float(value)
 
-        if self.target_mode == "speech_emotion":
-            self.system_prompt = SPEECH_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = SPEECH_EMOTION_USER_PROMPT
-        elif self.target_mode == "speech_timestamp_emotion":
-            self.system_prompt = SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = SPEECH_TIMESTAMP_EMOTION_USER_PROMPT
-        elif self.target_mode == "speech_timestamp_sentiment_emotion":
-            self.system_prompt = SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT
-        elif self.target_mode == "speech_timestamp_tone_emotion":
-            self.system_prompt = SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT
-        elif self.target_mode == "tone_timestamp_emotion":
-            self.system_prompt = TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = TONE_TIMESTAMP_EMOTION_USER_PROMPT
-        elif self.target_mode == "timestamp_emotion":
-            self.system_prompt = TIMESTAMP_EMOTION_SYSTEM_PROMPT
-            self.user_prompt = TIMESTAMP_EMOTION_USER_PROMPT
-        else:
+        if self.target_mode not in PROMPTS_BY_MODE:
             raise ValueError(f"Unsupported TARGET_MODE: {self.target_mode!r}")
+        self.system_prompt, self.user_prompt = PROMPTS_BY_MODE[self.target_mode]
 
         self.assistant_prefix_ids = self.processor.tokenizer(
             "<|im_start|>assistant\n",
@@ -198,7 +173,6 @@ class QwenAudioCollator:
 
         return mask
 
-
     @staticmethod
     def _align_unexpanded_to_processed(
         unexpanded_ids,
@@ -254,7 +228,6 @@ class QwenAudioCollator:
             )
 
         return mapping
-
 
     @staticmethod
     def _find_last_subsequence(sequence, subsequence):

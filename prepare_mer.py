@@ -1,28 +1,36 @@
-from pathlib import Path
+"""Build MER Track 1 speech clips and structured emotion targets from audio and subtitles."""
+
+import difflib
 import json
 import re
 import subprocess
-import math
-import difflib
-import tempfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import parselmouth
 import soundfile as sf
 import torch
-import parselmouth
-
 from parselmouth.praat import call as praat_call
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
-
-# Generic helpers
-
-def make_safe_id(x: str) -> str:
-    x = str(x)
-    x = Path(x).stem
-    x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
-    return x
+from emote.alignment import (
+    get_speech_timestamps_silero,
+    load_whisper_asr,
+    token_edit_operation_counts,
+)
+from emote.alignment import load_silero_from_hub as load_silero_vad
+from emote.preprocessing import (
+    is_bad_emotion_label,
+    make_safe_id,
+    safe_float,
+    write_temp_wav,
+    write_wav,
+)
+from emote.tone import (
+    load_flamingo_next,
+    strip_tone_prefix,
+)
 
 
 def get_model_device(model):
@@ -39,24 +47,6 @@ def safe_str(x, default=""):
         return default
     s = str(x).strip()
     return s if s != "" else default
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return float(x)
-    except Exception:
-        return default
-
-
-def strip_tone_prefix(tone: str) -> str:
-    tone = re.sub(r"^\[tone\]\s*:?", "", str(tone), flags=re.IGNORECASE).strip()
-    tone = re.sub(r"^tone\s*:?", "", tone, flags=re.IGNORECASE).strip()
-    return tone
 
 
 def normalize_emotion_label(x):
@@ -78,28 +68,6 @@ def normalize_emotion_label(x):
     return mapping.get(x, x)
 
 
-def is_bad_emotion_label(label: str) -> bool:
-    if label is None:
-        return True
-
-    x = str(label).strip().lower()
-    return x in {
-        "",
-        "xxx",
-        "unknown",
-        "unk",
-        "oth",
-        "other",
-        "undefined",
-        "und",
-        "nan",
-        "none",
-    }
-
-
-# Text normalization / matching
-# Supports Chinese subtitles better than English-only tokenization.
-
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
@@ -110,19 +78,13 @@ def contains_cjk(text: str) -> bool:
 def normalize_text(text: str) -> str:
     text = str(text).strip().lower()
 
-    # Keep CJK chars, latin letters, digits, apostrophes, and spaces.
     text = re.sub(r"[^\u4e00-\u9fffA-Za-z0-9\s']", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text
 
 
 def tokenize_text(text: str):
-    """
-    Mixed tokenizer:
-    - Chinese characters become individual tokens.
-    - Latin/digit spans become word tokens.
-    This is better for Chinese subtitles than whitespace tokenization.
-    """
+    """Split Chinese characters individually and keep Latin words and numbers intact."""
     text = normalize_text(text)
     if not text:
         return []
@@ -219,73 +181,6 @@ def best_substring_similarity(chunk_text: str, target_text: str, max_window_extr
     }
 
 
-def token_edit_operation_counts(target_tokens, asr_tokens):
-    n = len(target_tokens)
-    m = len(asr_tokens)
-
-    dp = [[None] * (m + 1) for _ in range(n + 1)]
-    dp[0][0] = (0, 0, 0, 0)
-
-    for i in range(1, n + 1):
-        cost, sub, dele, ins = dp[i - 1][0]
-        dp[i][0] = (cost + 1, sub, dele + 1, ins)
-
-    for j in range(1, m + 1):
-        cost, sub, dele, ins = dp[0][j - 1]
-        dp[0][j] = (cost + 1, sub, dele, ins + 1)
-
-    def better(candidate, current):
-        if current is None:
-            return candidate
-
-        if candidate[0] != current[0]:
-            return candidate if candidate[0] < current[0] else current
-
-        # prefer fewer insertions
-        if candidate[3] != current[3]:
-            return candidate if candidate[3] < current[3] else current
-
-        if candidate[1] != current[1]:
-            return candidate if candidate[1] < current[1] else current
-
-        if candidate[2] != current[2]:
-            return candidate if candidate[2] < current[2] else current
-
-        return current
-
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            best = None
-
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i - 1][j - 1]
-            if target_tokens[i - 1] == asr_tokens[j - 1]:
-                cand = (prev_cost, prev_sub, prev_del, prev_ins)
-            else:
-                cand = (prev_cost + 1, prev_sub + 1, prev_del, prev_ins)
-            best = better(cand, best)
-
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i - 1][j]
-            cand = (prev_cost + 1, prev_sub, prev_del + 1, prev_ins)
-            best = better(cand, best)
-
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i][j - 1]
-            cand = (prev_cost + 1, prev_sub, prev_del, prev_ins + 1)
-            best = better(cand, best)
-
-            dp[i][j] = best
-
-    total, substitutions, deletions, insertions = dp[n][m]
-    non_insertion_edits = substitutions + deletions
-
-    return {
-        "edit_distance": int(total),
-        "substitutions": int(substitutions),
-        "deletions": int(deletions),
-        "insertions": int(insertions),
-        "non_insertion_edits": int(non_insertion_edits),
-    }
-
-
 # Audio I/O
 
 def load_wav_mono(wav_path: Path):
@@ -293,19 +188,6 @@ def load_wav_mono(wav_path: Path):
     if y.ndim > 1:
         y = y.mean(axis=1)
     return y.astype(np.float32), sr
-
-
-def write_wav(wav_path: Path, y: np.ndarray, sr: int):
-    wav_path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(wav_path, y.astype(np.float32), sr)
-
-
-def write_temp_wav(y: np.ndarray, sr: int):
-    tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-    tmp_path = Path(tmp.name)
-    tmp.close()
-    write_wav(tmp_path, y, sr)
-    return tmp_path
 
 
 def prepare_audio_file(
@@ -368,54 +250,6 @@ def prepare_audio_file(
 
 # Silero VAD
 
-def load_silero_vad():
-    model, utils = torch.hub.load(
-        repo_or_dir="snakers4/silero-vad",
-        model="silero_vad",
-        trust_repo=True,
-    )
-
-    (
-        get_speech_timestamps,
-        save_audio,
-        read_audio,
-        VADIterator,
-        collect_chunks,
-    ) = utils
-
-    return model, get_speech_timestamps, read_audio
-
-
-def get_speech_timestamps_silero(
-    wav_path: Path,
-    model,
-    get_speech_timestamps,
-    read_audio,
-    sr: int = 16000,
-    threshold: float = 0.35,
-    min_speech_duration_ms: int = 120,
-    speech_pad_ms: int = 60,
-):
-    wav = read_audio(str(wav_path), sampling_rate=sr)
-
-    speech_timestamps = get_speech_timestamps(
-        wav,
-        model,
-        sampling_rate=sr,
-        threshold=threshold,
-        min_speech_duration_ms=min_speech_duration_ms,
-        speech_pad_ms=speech_pad_ms,
-    )
-
-    return [
-        {
-            "start": round(seg["start"] / sr, 3),
-            "end": round(seg["end"] / sr, 3),
-        }
-        for seg in speech_timestamps
-    ]
-
-
 def merge_intervals(intervals, gap_sec=0.10):
     if len(intervals) == 0:
         return []
@@ -438,19 +272,6 @@ def interval_duration(intervals):
 
 
 # Whisper
-
-def load_whisper_asr(
-    model_name: str = "large-v3",
-    device: str | None = None,
-):
-    import whisper
-
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    model = whisper.load_model(model_name, device=device)
-    return model
-
 
 def transcribe_audio_whisper(
     wav_path: Path,
@@ -1087,23 +908,6 @@ def extract_parselmouth_features(
 
 
 # Flamingo tone only
-
-def load_flamingo_next(
-    model_id: str = "nvidia/audio-flamingo-next-think-hf",
-    dtype=torch.bfloat16,
-):
-    from transformers import AutoModel, AutoProcessor
-
-    processor = AutoProcessor.from_pretrained(model_id)
-
-    model = AutoModel.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="auto",
-    )
-
-    model.eval()
-    return model, processor
 
 
 def extract_final_answer(text: str) -> str:

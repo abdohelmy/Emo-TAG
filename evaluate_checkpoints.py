@@ -1,4 +1,5 @@
-from emote.tracking import wandb_enabled
+"""Evaluate Qwen2-Audio LoRA checkpoints on one GPU and summarize scores by dataset."""
+
 import argparse
 import json
 import os
@@ -6,14 +7,25 @@ import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import librosa
 import numpy as np
-from emote.metrics import clean_span, precision_recall_f1_from_counts, span_overlap_and_iou
 import torch
 from torch.utils.data import Dataset
 from transformers import AutoProcessor, Qwen2AudioForConditionalGeneration
+
+from emote.environment import env_bool, env_float, env_int, env_optional_int
+from emote.metrics import (
+    TIMESTAMP_IOU_THRESHOLD,
+    clean_span,
+    match_segments_by_time,
+    precision_recall_f1_from_counts,
+    span_overlap_and_iou,
+    timestamp_overlap_metrics,
+)
+from emote.timestamps import make_timestamp_tokens
+from emote.tracking import wandb_enabled
 
 SCRIPT_VERSION = "single-gpu-batched-v4-emotion-only"
 
@@ -21,37 +33,6 @@ try:
     from peft import PeftModel
 except Exception:  # pragma: no cover - handled at runtime with a clearer error
     PeftModel = None
-
-
-# Small config helpers
-
-
-def env_bool(name: str, default: bool) -> bool:
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
-
-
-def env_int(name: str, default: int) -> int:
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return int(value)
-
-
-def env_float(name: str, default: float) -> float:
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return float(value)
-
-
-def env_optional_int(name: str, default: Optional[int] = None) -> Optional[int]:
-    value = os.environ.get(name)
-    if value is None or str(value).strip().lower() in {"", "none", "null"}:
-        return default
-    return int(value)
 
 
 # Evaluation metric configuration
@@ -62,11 +43,6 @@ SPAN_TOLERANCE_050 = env_float("SPAN_TOLERANCE_050", 0.50)
 SPAN_TOLERANCE_MAX_FRACTION = env_float("SPAN_TOLERANCE_MAX_FRACTION", 0.25)
 SPAN_TOLERANCE_MIN_SEC = env_float("SPAN_TOLERANCE_MIN_SEC", 0.25)
 SPAN_EVAL_TOLERANCES = (SPAN_TOLERANCE_025, SPAN_TOLERANCE_050)
-
-# Temporal IoU is computed from timestamps only (emotion labels are ignored).
-# IoU@0.70 is gold-normalized: unmatched gold spans contribute zero.
-TIMESTAMP_IOU_THRESHOLD = 0.70
-
 
 # Emotion helpers
 
@@ -95,7 +71,6 @@ EMOTION_MAP = {
     "anger": "anger",
     "angry": "anger",
     "sadness": "sadness",
-    "sad": "sadness",
     "happiness": "happiness",
     "happy": "happiness",
     "joy": "happiness",
@@ -148,13 +123,7 @@ def normalize_emotions_in_text(text: str) -> str:
     return re.sub(r"\[emotion\]\s*([A-Za-z0-9_+-]+)", repl, text, flags=re.IGNORECASE)
 
 
-
-
 # Timestamp helpers
-
-
-def make_timestamp_tokens(max_time: float = 30.0, step: float = 0.25) -> List[str]:
-    return [f"<|{i * step:.2f}|>" for i in range(int(max_time / step) + 1)]
 
 
 def quantize_timestamps(text: str, max_time: float = 30.0, step: float = 0.25) -> str:
@@ -257,6 +226,7 @@ def emotion_f1_averages_from_class_counts(class_counts):
         "total_support": total_support,
     }
 
+
 def emotion_class_counts_from_segments(
     gold_segments,
     selected_pred_segments,
@@ -313,6 +283,7 @@ def emotion_class_counts_from_segments(
 
     return counts
 
+
 def fear_frustration_merged_match(gold_emotion, pred_emotion):
     """Return True for an exact match or a fear/frustration interchange."""
     gold_emotion = normalize_emotion_label(gold_emotion)
@@ -323,7 +294,6 @@ def fear_frustration_merged_match(gold_emotion, pred_emotion):
         gold_emotion,
         pred_emotion,
     } == {"fear", "frustration"}
-
 
 
 def build_segments(emotions, spans):
@@ -354,53 +324,6 @@ def build_segments(emotions, spans):
     return segments
 
 
-
-def timestamp_overlap_metrics(
-    gold_segments,
-    pred_segments,
-    matched_pairs,
-    raw_gold_span_count,
-    iou_threshold=TIMESTAMP_IOU_THRESHOLD,
-):
-    """Return gold-normalized temporal overlap metrics.
-
-    Matching follows the evaluator's existing gold-anchored, monotonic,
-    one-to-one policy. Mean temporal IoU is the sum of matched-pair IoUs divided
-    by the number of gold spans, so every unmatched or invalid gold span adds a
-    zero. IoU@threshold is the fraction of gold spans whose matched prediction
-    reaches the requested IoU threshold. Emotion labels do not affect either
-    metric.
-    """
-    gold_by_index = {segment["index"]: segment for segment in gold_segments}
-    pred_by_index = {segment["index"]: segment for segment in pred_segments}
-
-    iou_sum = 0.0
-    hits_at_threshold = 0
-
-    for gold_idx, pred_idx in matched_pairs:
-        gold_span = gold_by_index[gold_idx].get("span")
-        pred_span = pred_by_index[pred_idx].get("span")
-        if gold_span is None or pred_span is None:
-            continue
-
-        _, iou = span_overlap_and_iou(gold_span, pred_span)
-        iou_sum += float(iou)
-        hits_at_threshold += int(iou >= float(iou_threshold))
-
-    gold_count = int(raw_gold_span_count)
-    return {
-        "iou_sum": iou_sum,
-        "hits_at_threshold": int(hits_at_threshold),
-        "gold": gold_count,
-        "mean_iou": iou_sum / gold_count if gold_count > 0 else 0.0,
-        "iou_at_threshold": (
-            hits_at_threshold / gold_count
-            if gold_count > 0
-            else 0.0
-        ),
-    }
-
-
 def effective_span_tolerance(gold_span, nominal_tolerance):
     """Adaptive boundary tolerance for one gold segment.
 
@@ -416,102 +339,6 @@ def effective_span_tolerance(gold_span, nominal_tolerance):
         float(nominal_tolerance),
         max(float(SPAN_TOLERANCE_MIN_SEC), duration_based),
     )
-
-
-def match_segments_by_time(gold_segments, pred_segments):
-    """Gold-anchored, monotonic, one-to-one maximum-overlap matching.
-
-    Matching is based only on timestamps, never emotion labels. A predicted
-    segment is eligible for a gold segment only when their intersection has
-    positive duration. Dynamic programming selects a chronological one-to-one
-    assignment that maximizes the total duration of gold spans covered by the
-    selected predictions.
-
-    Tie-breaking is deterministic:
-      1) larger total intersection duration
-      2) more matched gold spans
-      3) larger total IoU
-      4) smaller total start/end boundary error
-
-    Predicted segments that are not selected are intentionally excluded from
-    the primary emotion, duration, and span metrics. They are returned through
-    per-sample diagnostics as unmatched predictions so noisy, incompletely
-    annotated audio does not create false penalties.
-
-    Returns pairs of original segment indices: [(gold_idx, pred_idx), ...].
-    """
-    gold_entries = [
-        (segment["index"], segment["span"])
-        for segment in gold_segments
-        if segment["span"] is not None
-    ]
-    pred_entries = [
-        (segment["index"], segment["span"])
-        for segment in pred_segments
-        if segment["span"] is not None
-    ]
-
-    gold_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-    pred_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-
-    memo = {}
-
-    def better(a, b):
-        # total_overlap, num_matches, total_iou, total_boundary_error, pairs
-        if abs(a[0] - b[0]) > 1e-12:
-            return a if a[0] > b[0] else b
-        if a[1] != b[1]:
-            return a if a[1] > b[1] else b
-        if abs(a[2] - b[2]) > 1e-12:
-            return a if a[2] > b[2] else b
-        if abs(a[3] - b[3]) > 1e-12:
-            return a if a[3] < b[3] else b
-        return a
-
-    def solve(gold_pos, pred_pos):
-        key = (gold_pos, pred_pos)
-        if key in memo:
-            return memo[key]
-
-        if gold_pos >= len(gold_entries) or pred_pos >= len(pred_entries):
-            result = (0.0, 0, 0.0, 0.0, ())
-            memo[key] = result
-            return result
-
-        best = solve(gold_pos + 1, pred_pos)
-        best = better(best, solve(gold_pos, pred_pos + 1))
-
-        gold_idx, gold_span = gold_entries[gold_pos]
-        pred_idx, pred_span = pred_entries[pred_pos]
-
-        overlap, iou = span_overlap_and_iou(gold_span, pred_span)
-        start_error = abs(pred_span[0] - gold_span[0])
-        end_error = abs(pred_span[1] - gold_span[1])
-
-        if overlap > 0.0:
-            (
-                next_overlap,
-                next_matches,
-                next_iou,
-                next_boundary_error,
-                next_pairs,
-            ) = solve(
-                gold_pos + 1,
-                pred_pos + 1,
-            )
-            matched = (
-                next_overlap + overlap,
-                next_matches + 1,
-                next_iou + iou,
-                next_boundary_error + start_error + end_error,
-                ((gold_idx, pred_idx),) + next_pairs,
-            )
-            best = better(best, matched)
-
-        memo[key] = best
-        return best
-
-    return list(solve(0, 0)[4])
 
 
 def frame_label_sets(segments, frame_step=0.25, max_time=30.0, is_gold=False):
@@ -1303,7 +1130,7 @@ def setup_single_gpu(gpu_id: int) -> None:
     world_size = int(os.environ.get("WORLD_SIZE", "1"))
     if world_size > 1:
         raise RuntimeError(
-            "This evaluator is single-GPU only. Run it with `python script.py`, "
+            "This evaluator is single-GPU only. Run it with `python evaluate_checkpoints.py`, "
             "not `torchrun` or `accelerate launch --num_processes > 1`."
         )
 
@@ -1614,6 +1441,7 @@ def build_prediction_record(
         record["eval_error"] = eval_error
 
     return record
+
 
 def evaluate_one_dataset_batched(
     model: torch.nn.Module,
@@ -2148,6 +1976,7 @@ def summarize_records(
 
     return summary
 
+
 def aggregate_single_span_emotion_classification(
     all_summaries,
     step,
@@ -2287,6 +2116,7 @@ def aggregate_single_span_emotion_classification(
         ),
         "per_emotion": per_emotion,
     }
+
 
 def evaluate_checkpoint(
     checkpoint: str,
@@ -2655,7 +2485,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Standalone Qwen2-Audio JSONL checkpoint evaluation.")
     parser.add_argument("--model_id", default=os.environ.get("MODEL_ID", "Qwen/Qwen2-Audio-7B-Instruct"))
     parser.add_argument("--checkpoints", nargs="*", default=None, help="Checkpoint/adapter dirs, HF model ids, or 'base'. Can also use CHECKPOINTS env comma-list.")
-    parser.add_argument("--eval_config", default=os.environ.get("EVAL_CONFIG", str(work / "code" / "emote" / "eval_datasets.json")))
+    parser.add_argument("--eval_config", default=os.environ.get("EVAL_CONFIG", str(Path(__file__).with_name("eval_datasets.json"))))
     parser.add_argument("--output_dir", default=os.environ.get("EVAL_OUTPUT_DIR", str(work / "checkpoint_eval_outputs")))
     parser.add_argument("--cache_eval_audio_dir", default=os.environ.get("CACHE_EVAL_AUDIO_DIR", str(work / "cached_eval_audio")))
     parser.add_argument("--gpu_id", type=int, default=env_int("GPU_ID", 0), help="Single visible CUDA device index. With CUDA_VISIBLE_DEVICES set, this is usually 0.")
@@ -2666,7 +2496,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--duration_frame_step", type=float, default=env_float("DURATION_FRAME_STEP", 0.25))
     parser.add_argument("--max_samples_per_dataset", type=int, default=env_optional_int("EVAL_MAX_SAMPLES_PER_DATASET", None))
     parser.add_argument("--batch_size", type=int, default=env_int("EVAL_BATCH_SIZE", 6), help="Number of audio samples generated together on the single GPU.")
-    # max_samples_per_dataset = None
     parser.add_argument("--skip_bad_eval_samples", action=argparse.BooleanOptionalAction, default=env_bool("SKIP_BAD_EVAL_SAMPLES", True))
 
     parser.add_argument("--max_new_tokens", type=int, default=env_int("EVAL_MAX_NEW_TOKENS", 120))
@@ -2676,9 +2505,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--print_first", type=int, default=env_int("EVAL_PRINT_FIRST", 3))
     parser.add_argument("--empty_cache_during_eval", action=argparse.BooleanOptionalAction, default=env_bool("EMPTY_CACHE_DURING_EVAL", True))
 
-
     parser.add_argument("--bf16", action=argparse.BooleanOptionalAction, default=env_bool("BF16", True))
-
 
     parser.add_argument(
         "--system_prompt",
@@ -2713,15 +2540,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.batch_size < 1:
         raise SystemExit("--batch_size must be at least 1")
-    setup_single_gpu(args.gpu_id)
-
-    default_checkpoints = ["/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-concrete_default/checkpoint-4000",
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-mask-concerete-1/checkpoint-5000",
-"/scratch/project_465002706/abdelram/checkpoints/Emo-Chrono-proj-1-defwmafw/checkpoint-5000",
-  ]
-    checkpoints = parse_checkpoint_list(args.checkpoints) or default_checkpoints
+    checkpoints = parse_checkpoint_list(args.checkpoints)
     if not checkpoints:
-        raise SystemExit("No checkpoints provided. Pass --checkpoints ... or set CHECKPOINTS=/path/ckpt1,/path/ckpt2")
+        parser.error("Pass --checkpoints with one or more paths or set CHECKPOINTS.")
+    setup_single_gpu(args.gpu_id)
 
     rank = get_rank()
     if rank == 0:

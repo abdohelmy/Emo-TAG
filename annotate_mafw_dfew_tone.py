@@ -1,22 +1,20 @@
-#         output_jsonl.open("w", encoding="utf-8") as f_out,
-#         skipped_jsonl.open("w", encoding="utf-8") as f_skip,
-#         wrong_tone_jsonl.open("w", encoding="utf-8") as f_wrong,
-#         debug_jsonl.open("w", encoding="utf-8") as f_debug,
-from pathlib import Path
+"""Extract MAFW and DFEW tone descriptions and check speech against Whisper transcripts."""
+
 import json
 import re
+from pathlib import Path
 
 import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
-
-# Annotate tone from audio-processed JSONL records. Run Flamingo on
-# audio_path, unload it, then use Qwen to extract speech and tone.
-# Check the extracted speech against Whisper before writing training JSONL.
-# Audio extraction, VAD, and acoustic analysis happen upstream.
-
+from emote.tone import (
+    is_wrong_tone_output,
+    load_flamingo_next,
+    strip_tone_prefix,
+)
 
 # Text normalization / agreement helpers
+
 
 def normalize_text(text: str) -> str:
     """
@@ -38,12 +36,6 @@ def tokenize_text(text: str):
 
 def json_dumps(x):
     return json.dumps(x, ensure_ascii=False)
-
-
-def strip_tone_prefix(tone: str) -> str:
-    tone = re.sub(r"^\[tone\]\s*:?", "", str(tone), flags=re.IGNORECASE).strip()
-    tone = re.sub(r"^tone\s*:?", "", tone, flags=re.IGNORECASE).strip()
-    return tone
 
 
 def looks_like_bad_transcript(text: str):
@@ -130,26 +122,6 @@ def should_run_wer_for_language(whisper_language, skip_wer_for_non_english: bool
     if not skip_wer_for_non_english:
         return True
     return is_english_language_code(whisper_language)
-
-
-# Flamingo Next Think, copied from the MELD tone annotation logic
-
-def load_flamingo_next(
-    model_id: str = "nvidia/audio-flamingo-next-think-hf",
-    dtype=torch.bfloat16,
-):
-    from transformers import AutoModel, AutoProcessor
-
-    processor = AutoProcessor.from_pretrained(model_id)
-
-    model = AutoModel.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="auto",
-    )
-
-    model.eval()
-    return model, processor
 
 
 def extract_final_answer(text: str) -> str:
@@ -311,15 +283,6 @@ def _normalize_extracted_field(x: str) -> str:
     return x.strip()
 
 
-def is_wrong_tone_output(tone: str) -> bool:
-    """
-    True only when Qwen explicitly outputs wrong tone.
-    """
-    x = strip_tone_prefix(str(tone or "")).strip().lower()
-    x = re.sub(r"[\s\.!,;:]+$", "", x).strip()
-    return x == "wrong tone"
-
-
 def is_unclear_speech(text: str) -> bool:
     """
     Used only by the optional Whisper-vs-Qwen speech agreement check.
@@ -355,14 +318,9 @@ def extract_speech_tone_from_flamingo_raw_with_qwen(
     top_p: float = 0.95,
     top_k: int = 20,
 ):
-    """
-    Emotion-aware reusable Qwen extractor adapted from the MELD tone annotation
-    script.
+    """Extract speech and tone from the Flamingo response.
 
-    Important policy:
-    - Empty Flamingo raw text or invalid/non-JSON Qwen output is extraction failure.
-    - Empty tone is returned as "", and the caller skips it.
-    - "wrong tone" is returned as-is, and the caller skips it.
+    The caller skips failed extractions, empty tones, and "wrong tone" responses.
     """
     flamingo_raw = str(flamingo_raw or "").strip()
     emotion = str(emotion or "").strip()
@@ -741,26 +699,10 @@ def build_dfew_mafw_qwen_final_pass(
     # True keeps a nested debug block for auditing.
     keep_debug_fields: bool = False,
 ):
-    """
-    Full tone annotation pass for DFEW/MAFW audio-processed records.
+    """Extract speech and tone from Flamingo descriptions with Qwen.
 
-    Steps:
-    1. Read the audio-processed JSONL.
-    2. Validate the Whisper transcript.
-    3. Load Flamingo and run it on rec["audio_path"] to produce:
-       - tone_flamingo
-       - flamingo_raw
-    4. Optionally run Flamingo on rec["original_audio_path"] for audit only.
-    5. Offload Flamingo.
-    6. Load Qwen.
-    7. Extract qwen_extracted_speech/qwen_extracted_tone from flamingo_raw.
-    8. Skip when Qwen tone is exactly "wrong tone".
-    9. Skip when Qwen tone is empty.
-    10. Optionally reject by Whisper-vs-Qwen-extracted-speech WER/similarity.
-    11. Write final JSONL with Qwen tone only.
-
-    There is intentionally no Flamingo-tone fallback for final target_text.
-    """
+    Reject missing or invalid tone descriptions and optionally filter
+    transcripts by their agreement with Whisper."""
     if not use_text_llm_extractor:
         raise ValueError(
             "use_text_llm_extractor=False is not supported in this no-fallback pipeline. "
@@ -917,8 +859,7 @@ def build_dfew_mafw_qwen_final_pass(
                         tone_original_flamingo = ""
                         flamingo_raw_original = ""
             else:
-                # Compatibility/debug path only: use pre-existing Flamingo fields.
-                # The normal path should keep use_flamingo=True.
+                # Reuse cached descriptions when Flamingo generation is disabled.
                 tone_flamingo = str(rec.get("tone_flamingo", "") or "").strip()
                 flamingo_raw = str(rec.get("flamingo_raw", "") or "").strip()
                 tone_original_flamingo = str(rec.get("tone_original_flamingo", "") or "").strip()
@@ -1298,8 +1239,10 @@ def build_dfew_mafw_qwen_final_pass(
 # Run configuration
 
 if __name__ == "__main__":
-    input_jsonl = Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/MAFW_GOLD/mafw_train_intermediate_no_qwen.jsonl")
-    output_root = Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/MAFW_GOLD")
+    dataset = "MAFW"
+    split = "train"
+    output_root = Path("MAFW_GOLD")
+    input_jsonl = output_root / f"{dataset.lower()}_{split}_intermediate_no_qwen.jsonl"
 
     if not input_jsonl.exists():
         raise FileNotFoundError(
@@ -1310,8 +1253,8 @@ if __name__ == "__main__":
     build_dfew_mafw_qwen_final_pass(
         intermediate_jsonl=input_jsonl,
         output_root=output_root,
-        dataset_name="MAFW",  # change to "DFEW" for DFEW/MAFW
-        split="train",
+        dataset_name=dataset,
+        split=split,
 
         # Resolve relative audio paths from the project root, or set audio_base_dir.
         audio_base_dir=None,

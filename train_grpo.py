@@ -1,28 +1,21 @@
+"""Train a Qwen2-Audio adapter with group-relative rewards for structured audio annotations."""
 
 import argparse
-import os
-from datetime import timedelta
 import hashlib
 import json
-import math
+import os
 import random
 import re
 import string
 import subprocess
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 import librosa
 import numpy as np
 import torch
 import torch.distributed as dist
-import yaml
 from peft import PeftModel, prepare_model_for_kbit_training
-from accelerate import Accelerator, DistributedDataParallelKwargs
-try:
-    from accelerate.utils import InitProcessGroupKwargs
-except Exception:
-    InitProcessGroupKwargs = None
 from torch.optim import AdamW
 from torch.utils.data import Dataset
 from transformers import (
@@ -31,50 +24,48 @@ from transformers import (
     Qwen2AudioForConditionalGeneration,
 )
 
-
-from emote.grpo_objective import (
-    compute_group_advantages, grpo_token_loss, token_kl_from_logprobs, token_logprobs_and_mask,
+from emote.grpo_checkpoint import capture_rng_state as capture_rng_state
+from emote.grpo_checkpoint import (
+    load_training_state,
+    save_checkpoint,
 )
+from emote.grpo_checkpoint import restore_rng_state as restore_rng_state
+from emote.grpo_objective import (
+    compute_group_advantages,
+    grpo_token_loss,
+    token_kl_from_logprobs,
+    token_logprobs_and_mask,
+)
+from emote.grpo_runtime import (
+    apply_lumi_runtime_overrides,
+    cfg_get,
+    cfg_set_nested,
+    create_lumi_accelerator,
+    env_bool,
+    expand_path,
+    get_local_device_map,
+    load_yaml_config,
+)
+from emote.metrics import (
+    clean_span,
+    match_segments_by_time,
+    precision_recall_f1_from_counts,
+    span_overlap_and_iou,
+    timestamp_overlap_metrics,
+)
+from emote.prompts import DEFAULT_PROMPTS, prompts_for_mode
+from emote.timestamps import make_timestamp_tokens as build_timestamp_tokens
+from emote.timestamps import (
+    quantize_timestamps,
+    shift_timestamp_tokens,
+)
+from emote.timestamps import round_timestamp_half_up as round_timestamp_half_up
 from emote.tracking import wandb_enabled
 
 wandb = None
 
 
-# Config
-
-def load_yaml_config(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
-
-
-def cfg_get(cfg, path, default=None):
-    cur = cfg
-    for key in path.split("."):
-        if not isinstance(cur, dict) or key not in cur:
-            return default
-        cur = cur[key]
-    return cur
-
-
-GLOBAL_CFG_FOR_HELPERS = {}
-
-
-def env_bool(name, default):
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
-
-
-SUPPORTED_TARGET_MODES = {
-    "speech_emotion",
-    "speech_timestamp_emotion",
-    "speech_timestamp_sentiment_emotion",
-    "speech_timestamp_tone_emotion",
-    "tone_timestamp_emotion",
-    "timestamp_emotion",
-}
-
+SUPPORTED_TARGET_MODES = set(DEFAULT_PROMPTS)
 TIMESTAMP_TARGET_MODES = SUPPORTED_TARGET_MODES - {"speech_emotion"}
 SPEECH_TARGET_MODES = {
     "speech_emotion",
@@ -88,8 +79,7 @@ TONE_TARGET_MODES = {
 }
 SENTIMENT_TARGET_MODES = {"speech_timestamp_sentiment_emotion"}
 
-# These defaults and environment-variable names deliberately match the SFT
-# script. A YAML ``sft`` section can override them for a GRPO run.
+# The YAML sft section takes precedence over these environment settings.
 TARGET_MODE = os.environ.get("TARGET_MODE", "speech_emotion").strip().lower()
 TARGET_TEXT_FIELD = os.environ.get(
     "TARGET_TEXT_FIELD",
@@ -110,7 +100,6 @@ EVAL_FRAME_STEP = 0.25
 SPAN_EVAL_TOLERANCES = (0.25, 0.50)
 SPAN_TOLERANCE_MAX_FRACTION = 0.25
 SPAN_TOLERANCE_MIN_SEC = 0.25
-TIMESTAMP_IOU_THRESHOLD = 0.70
 
 
 def validate_target_settings(target_mode, target_text_field, audio_path_mode):
@@ -146,7 +135,6 @@ def configure_sft_compatibility(cfg):
     global SPAN_EVAL_TOLERANCES
     global SPAN_TOLERANCE_MAX_FRACTION
     global SPAN_TOLERANCE_MIN_SEC
-    global TIMESTAMP_IOU_THRESHOLD
 
     TARGET_MODE = str(
         cfg_get(
@@ -187,8 +175,6 @@ def configure_sft_compatibility(cfg):
             cfg_get(cfg, "data.timestamp_step", 0.25),
         )
     )
-    # Kept fixed to match the SFT evaluator and its metric key names.
-    TIMESTAMP_IOU_THRESHOLD = 0.70
 
     validate_target_settings(TARGET_MODE, TARGET_TEXT_FIELD, AUDIO_PATH_MODE)
     if EVAL_FRAME_STEP <= 0.0:
@@ -202,134 +188,11 @@ def configure_sft_compatibility(cfg):
 
 
 def get_sft_prompts(cfg=None, target_mode=None):
-    """Return the exact default prompt pair used by the SFT collator."""
+    """Apply GRPO YAML overrides after the shared prompt defaults and environment."""
     target_mode = str(target_mode or TARGET_MODE).strip().lower()
     validate_target_settings(target_mode, TARGET_TEXT_FIELD, AUDIO_PATH_MODE)
 
-    defaults = {
-        "speech_emotion": (
-            (
-                "You are an affective audio expert. Follow the requested output format exactly "
-                "and base the answer only on audible evidence."
-            ),
-            (
-                "Analyze the input audio and output the speech followed by its emotion.\n\n"
-                "Output exactly in this format:\n"
-                "[speech] <speakerX>: \"transcript\", [emotion] emotion label.\n\n"
-                "For multiple utterances, output one line per utterance in chronological order. "
-                "Do not output timestamps or tone descriptions."
-            ),
-            "SPEECH_EMOTION_SYSTEM_PROMPT",
-            "SPEECH_EMOTION_USER_PROMPT",
-        ),
-        "speech_timestamp_emotion": (
-            (
-                "You are an affective audio expert. Follow the requested output format exactly "
-                "and base the answer only on audible evidence."
-            ),
-            (
-                "Analyze the input audio and output timestamped speech followed by its emotion.\n\n"
-                "Output exactly in this format:\n"
-                "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-                "[emotion] emotion label.\n\n"
-                "For multiple utterances, output one line per utterance in chronological order. "
-                "Do not output tone descriptions."
-            ),
-            "SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-            "SPEECH_TIMESTAMP_EMOTION_USER_PROMPT",
-        ),
-        "speech_timestamp_sentiment_emotion": (
-            (
-                "You are an affective audio expert in emotion recognition.\n\n"
-                "Guidelines:\n"
-                "- Focus only on the audio.\n"
-                "- Infer speech before sentiment and emotion.\n"
-                "- Use timestamp tokens exactly as provided.\n"
-                "- Follow the requested output format exactly."
-            ),
-            (
-                "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-                "First determine the speaker's speech, then output the sentiment and final emotion label.\n\n"
-                "Output exactly in this format:\n"
-                "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-                "[sentiment] sentiment label, [emotion] emotion label.\n\n"
-                "Requirements:\n"
-                "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-                "- The sentiment label must describe the speaker's expressed polarity.\n"
-                "- The emotion label must be the final affective interpretation of the audio.\n"
-                "- For multiple utterances, output one line per utterance in chronological order.\n"
-                "- Do not output tone descriptions."
-            ),
-            "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT",
-            "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT",
-        ),
-        "speech_timestamp_tone_emotion": (
-            (
-                "You are an affective audio expert in emotion recognition.\n\n"
-                "Guidelines:\n"
-                "- Focus only on the audio.\n"
-                "- Infer speech and tone before emotion.\n"
-                "- Use timestamp tokens exactly as provided.\n"
-                "- Follow the requested output format exactly."
-            ),
-            (
-                "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-                "First determine the speaker's speech and tone, then output the final emotion label.\n\n"
-                "Output exactly in this format:\n"
-                "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-                "[tone] tone description, [emotion] emotion label.\n\n"
-                "Requirements:\n"
-                "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-                "- The tone description must describe the speaker's audible vocal delivery.\n"
-                "- The emotion label must be the final affective interpretation of the audio.\n"
-                "- For multiple utterances, output one line per utterance in chronological order.\n"
-                "- Do not output sentiment labels."
-            ),
-            "SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT",
-            "SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT",
-        ),
-        "tone_timestamp_emotion": (
-            (
-                "You are an affective audio expert in emotion recognition.\n\n"
-                "Guidelines:\n"
-                "- Focus only on the audio.\n"
-                "- Infer tone before emotion.\n"
-                "- Use timestamp tokens exactly as provided.\n"
-                "- Follow the requested output format exactly."
-            ),
-            (
-                "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-                "First determine the speaker's tone, then output the final emotion label.\n\n"
-                "Output exactly in this format:\n"
-                "[tone] <speakerX>: \"tone description\" from <|0.00|>s to <|0.25|>s,\n"
-                "[emotion] emotion label.\n\n"
-                "Requirements:\n"
-                "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-                "- The emotion label must be the final affective interpretation of the audio."
-            ),
-            "TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-            "TONE_TIMESTAMP_EMOTION_USER_PROMPT",
-        ),
-        "timestamp_emotion": (
-            (
-                "You are an affective audio expert. Follow the requested output format exactly "
-                "and base the answer only on audible evidence."
-            ),
-            (
-                "Analyze the input audio and output the time span and emotion for each audible segment.\n\n"
-                "Output exactly in this format:\n"
-                "from <|0.00|>s to <|0.25|>s, [emotion] emotion label.\n\n"
-                "For multiple segments, output one line per segment in chronological order. "
-                "Do not output speech transcripts or tone descriptions."
-            ),
-            "TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-            "TIMESTAMP_EMOTION_USER_PROMPT",
-        ),
-    }
-
-    system_default, user_default, system_env, user_env = defaults[target_mode]
-    system_prompt = os.environ.get(system_env, system_default)
-    user_prompt = os.environ.get(user_env, user_default)
+    system_prompt, user_prompt = prompts_for_mode(target_mode)
     if cfg is not None:
         system_prompt = cfg_get(cfg, "sft.system_prompt", system_prompt)
         user_prompt = cfg_get(cfg, "sft.user_prompt", user_prompt)
@@ -340,135 +203,11 @@ def get_sft_prompts(cfg=None, target_mode=None):
     return system_prompt, user_prompt
 
 
-def expand_path(path, default=None):
-    """
-    Expand $WORK, $USER, ~, etc. in config paths.
-    This makes the same YAML file usable inside LUMI Slurm jobs.
-    """
-    if path is None:
-        path = default
-    if path is None:
-        return None
-    return Path(os.path.expandvars(str(path))).expanduser()
-
-
-def cfg_setdefault_nested(cfg, path, value):
-    cur = cfg
-    keys = path.split(".")
-    for key in keys[:-1]:
-        cur = cur.setdefault(key, {})
-    cur.setdefault(keys[-1], value)
-
-
-def cfg_set_nested(cfg, path, value):
-    cur = cfg
-    keys = path.split(".")
-    for key in keys[:-1]:
-        cur = cur.setdefault(key, {})
-    cur[keys[-1]] = value
-
-
-def apply_lumi_runtime_overrides(cfg):
-    """
-    LUMI-safe defaults. Explicit YAML values are preserved unless the setting is
-    risky on ROCm/LUMI, such as 4-bit bitsandbytes.
-    """
-    cfg = cfg or {}
-
-    work = os.environ.get("WORK", None)
-    if work:
-        cfg_setdefault_nested(cfg, "model.output_dir", "$WORK/checkpoints/qwen2_audio_manual_grpo_lumi_adv")
-        cfg_setdefault_nested(cfg, "data.cache_dir", "$WORK/cached_audio_manual_grpo")
-        cfg_setdefault_nested(cfg, "eval.cache_dir", "$WORK/cached_eval_audio_manual_grpo")
-
-    cfg_setdefault_nested(cfg, "model.bf16", True)
-    cfg_setdefault_nested(cfg, "model.use_4bit", False)
-    cfg_setdefault_nested(cfg, "training.ddp_find_unused_parameters", False)
-    cfg_setdefault_nested(cfg, "training.process_group_timeout_sec", 7200)
-    cfg_setdefault_nested(cfg, "training.mixed_precision", "bf16")
-    cfg_setdefault_nested(cfg, "training.ddp_static_graph", True)
-    cfg_setdefault_nested(cfg, "model.gradient_checkpointing_use_reentrant", False)
-
-    # DDP with LoRA and reentrant checkpointing can mark a parameter ready
-    # twice. Use non-reentrant checkpointing and the DDP settings below
-    # unless the job overrides them.
-    if env_bool("LUMI_FORCE_DDP_READY_FIX", bool(cfg_get(cfg, "lumi.force_ddp_ready_fix", True))):
-        if bool(cfg_get(cfg, "training.ddp_find_unused_parameters", False)):
-            print(
-                "[LUMI] training.ddp_find_unused_parameters=True can break "
-                "DDP with LoRA + gradient checkpointing. Forcing it to False."
-            )
-        cfg_set_nested(cfg, "training.ddp_find_unused_parameters", False)
-        cfg_set_nested(cfg, "training.ddp_static_graph", True)
-        cfg_set_nested(cfg, "model.gradient_checkpointing_use_reentrant", False)
-
-    cfg_setdefault_nested(cfg, "lumi.per_rank_cache", True)
-    cfg_setdefault_nested(cfg, "lumi.empty_cache_every_steps", 20)
-    cfg_setdefault_nested(cfg, "lumi.empty_cache_before_eval", True)
-
-    # Concat/multi-utterance generation defaults. Prompts are intentionally unchanged.
-    cfg_setdefault_nested(cfg, "generation.auto_scale_max_new_tokens_for_concat", True)
-    cfg_setdefault_nested(cfg, "generation.tokens_per_target_segment", 90)
-    cfg_setdefault_nested(cfg, "training.max_new_tokens_cap", 512)
-    cfg_setdefault_nested(cfg, "eval.max_new_tokens_cap", 512)
-
-    # Leave bitsandbytes 4-bit loading off on ROCm unless the job enables it.
-    force_no_4bit = env_bool(
-        "LUMI_FORCE_NO_4BIT",
-        bool(cfg_get(cfg, "lumi.force_no_4bit", True)),
-    )
-    allow_4bit = env_bool(
-        "LUMI_ALLOW_4BIT",
-        bool(cfg_get(cfg, "lumi.allow_4bit", False)),
-    )
-
-    if force_no_4bit and not allow_4bit and bool(cfg_get(cfg, "model.use_4bit", False)):
-        print("[LUMI] model.use_4bit=True was requested, but ROCm bitsandbytes is not enabled. Forcing use_4bit=False.")
-        cfg_set_nested(cfg, "model.use_4bit", False)
-
-    return cfg
-
-
-def create_lumi_accelerator(cfg):
-    kwargs_handlers = []
-
-    timeout_sec = int(cfg_get(cfg, "training.process_group_timeout_sec", 7200))
-    if InitProcessGroupKwargs is not None:
-        kwargs_handlers.append(
-            InitProcessGroupKwargs(timeout=timedelta(seconds=timeout_sec))
-        )
-
-    find_unused = bool(cfg_get(cfg, "training.ddp_find_unused_parameters", False))
-    static_graph = bool(cfg_get(cfg, "training.ddp_static_graph", True))
-
-    ddp_kwargs = {"find_unused_parameters": find_unused}
-    if static_graph:
-        ddp_kwargs["static_graph"] = True
-
-    try:
-        kwargs_handlers.append(DistributedDataParallelKwargs(**ddp_kwargs))
-    except TypeError:
-        # Older Accelerate versions lack static_graph in DDP kwargs. Keep
-        # find_unused_parameters=False and use _set_static_graph() after prepare()
-        # when the PyTorch version supports it.
-        ddp_kwargs.pop("static_graph", None)
-        kwargs_handlers.append(DistributedDataParallelKwargs(**ddp_kwargs))
-
-    mixed_precision = cfg_get(cfg, "training.mixed_precision", None)
-    if mixed_precision in {"no", "none", ""}:
-        mixed_precision = None
-
-    return Accelerator(
-        mixed_precision=mixed_precision,
-        kwargs_handlers=kwargs_handlers,
-    )
-
-
-def rank_cache_dir(path):
+def rank_cache_dir(path, per_rank=True):
     p = expand_path(path)
     if p is None:
         return p
-    if env_bool("LUMI_PER_RANK_CACHE", bool(cfg_get(GLOBAL_CFG_FOR_HELPERS, "lumi.per_rank_cache", True))):
+    if env_bool("LUMI_PER_RANK_CACHE", per_rank):
         return p / f"rank_{get_rank():03d}"
     return p
 
@@ -482,6 +221,7 @@ def safe_filename(text):
 def empty_gpu_cache():
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -568,20 +308,7 @@ def seed_torch_for_ranked_generation(cfg, sample):
     return seed
 
 
-def get_local_device_map(accelerator=None):
-    """
-    In distributed GRPO, each process owns one model replica on one GPU.
-    Do not use device_map='auto' for multi-process training, because that
-    shards a single model across visible GPUs instead of giving each rank
-    its own model replica.
-    """
-    if accelerator is not None and accelerator.num_processes > 1:
-        return {"": accelerator.local_process_index}
-
-    return "auto"
-
-
-# WandB helpers
+# Weights & Biases
 
 def init_wandb(cfg):
     use_wandb = bool(cfg_get(cfg, "wandb.enabled", False))
@@ -613,6 +340,7 @@ def init_wandb(cfg):
 
     print(f"WandB enabled: project={project}, run={run.name}")
     return run
+
 
 def wandb_log_completion_table(global_step, sample, result):
     if wandb is None or wandb.run is None:
@@ -700,7 +428,6 @@ EMOTION_MAP = {
     "anger": "anger",
     "angry": "anger",
     "sadness": "sadness",
-    "sad": "sadness",
     "happiness": "happiness",
     "happy": "happiness",
     "joy": "happiness",
@@ -1221,21 +948,8 @@ def keep_sample(record):
 
 # Timestamp helpers
 
-def build_timestamp_tokens(max_time=30.0, step=0.25):
-    return [
-        f"<|{i * step:.2f}|>"
-        for i in range(int(max_time / step) + 1)
-    ]
-
-
 def add_timestamp_tokens_to_processor(processor, max_time=30.0, step=0.25):
-    """
-    Timestamp tokens are added as SPECIAL TOKENS.
-
-    Important:
-    The order must match your SFT tokenizer creation:
-    <|0.00|>, <|0.25|>, ..., <|30.00|>
-    """
+    """Add special tokens in the same order used to train the adapter."""
     timestamp_tokens = build_timestamp_tokens(
         max_time=max_time,
         step=step,
@@ -1250,41 +964,6 @@ def add_timestamp_tokens_to_processor(processor, max_time=30.0, step=0.25):
         print("All timestamp tokens already exist in tokenizer.")
 
     return processor
-
-
-def round_timestamp_half_up(timestamp, step):
-    if step <= 0.0:
-        raise ValueError(f"Timestamp step must be positive, got {step}.")
-    return math.floor((timestamp / step) + 0.5) * step
-
-
-def quantize_timestamps(text, max_time=30.0, step=0.25):
-    if not text:
-        return text
-
-    def repl(m):
-        t = float(m.group(1))
-        t = max(0.0, min(t, max_time))
-        q = round_timestamp_half_up(t, step)
-        q = max(0.0, min(q, max_time))
-        return f"<|{q:.2f}|>"
-
-    return re.sub(r"<\|(\d+(?:\.\d+)?)\|>", repl, text)
-
-
-def shift_timestamp_tokens(text, shift_sec, max_time=30.0, step=0.25):
-    if not text:
-        return text
-
-    def repl(m):
-        t = float(m.group(1))
-        t = t + shift_sec
-        t = max(0.0, min(t, max_time))
-        q = round_timestamp_half_up(t, step)
-        q = max(0.0, min(q, max_time))
-        return f"<|{q:.2f}|>"
-
-    return re.sub(r"<\|(\d+(?:\.\d+)?)\|>", repl, text)
 
 
 def parse_ts_token(token):
@@ -1375,20 +1054,6 @@ def keep_eval_sample(record):
     if not gold_emotions or all(em in bad_emotions for em in gold_emotions):
         return False
     return True
-
-
-def precision_recall_f1_from_counts(tp, fp, fn):
-    tp = float(tp)
-    fp = float(fp)
-    fn = float(fn)
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = (
-        2.0 * precision * recall / (precision + recall)
-        if (precision + recall) > 0
-        else 0.0
-    )
-    return precision, recall, f1
 
 
 def emotion_f1_averages_from_class_counts(class_counts):
@@ -1504,19 +1169,6 @@ def emotion_class_counts_from_ordered_labels(gold_emotions, pred_emotions):
     return counts
 
 
-def clean_span(span):
-    if span is None or len(span) != 2:
-        return None
-    try:
-        start = float(span[0])
-        end = float(span[1])
-    except Exception:
-        return None
-    if not np.isfinite(start) or not np.isfinite(end) or end <= start:
-        return None
-    return start, end
-
-
 def build_segments(emotions, spans):
     emotions = list(emotions or [])
     spans = list(spans or [])
@@ -1534,14 +1186,6 @@ def build_segments(emotions, spans):
     return segments
 
 
-def span_overlap_and_iou(span_a, span_b):
-    a_start, a_end = span_a
-    b_start, b_end = span_b
-    overlap = max(0.0, min(a_end, b_end) - max(a_start, b_start))
-    union = max(a_end, b_end) - min(a_start, b_start)
-    return overlap, overlap / union if union > 0 else 0.0
-
-
 def effective_span_tolerance(
     gold_span,
     nominal_tolerance,
@@ -1554,76 +1198,6 @@ def effective_span_tolerance(
             float(SPAN_TOLERANCE_MAX_FRACTION) * duration,
         ),
     )
-
-
-def match_segments_by_time(gold_segments, pred_segments):
-    """Gold-anchored monotonic matching that maximizes positive overlap."""
-    gold_entries = [
-        (segment["index"], segment["span"])
-        for segment in gold_segments
-        if segment["span"] is not None
-    ]
-    pred_entries = [
-        (segment["index"], segment["span"])
-        for segment in pred_segments
-        if segment["span"] is not None
-    ]
-    gold_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-    pred_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-    memo = {}
-
-    def better(left, right):
-        # total overlap, matches, total IoU, boundary error, matched pairs
-        if abs(left[0] - right[0]) > 1e-12:
-            return left if left[0] > right[0] else right
-        if left[1] != right[1]:
-            return left if left[1] > right[1] else right
-        if abs(left[2] - right[2]) > 1e-12:
-            return left if left[2] > right[2] else right
-        if abs(left[3] - right[3]) > 1e-12:
-            return left if left[3] < right[3] else right
-        return left
-
-    def solve(gold_pos, pred_pos):
-        key = gold_pos, pred_pos
-        if key in memo:
-            return memo[key]
-        if gold_pos >= len(gold_entries) or pred_pos >= len(pred_entries):
-            result = (0.0, 0, 0.0, 0.0, ())
-            memo[key] = result
-            return result
-
-        best = solve(gold_pos + 1, pred_pos)
-        best = better(best, solve(gold_pos, pred_pos + 1))
-        gold_idx, gold_span = gold_entries[gold_pos]
-        pred_idx, pred_span = pred_entries[pred_pos]
-        overlap, iou = span_overlap_and_iou(gold_span, pred_span)
-        start_error = abs(pred_span[0] - gold_span[0])
-        end_error = abs(pred_span[1] - gold_span[1])
-
-        if overlap > 0.0:
-            (
-                next_overlap,
-                next_matches,
-                next_iou,
-                next_boundary_error,
-                next_pairs,
-            ) = solve(gold_pos + 1, pred_pos + 1)
-            best = better(
-                best,
-                (
-                    next_overlap + overlap,
-                    next_matches + 1,
-                    next_iou + iou,
-                    next_boundary_error + start_error + end_error,
-                    ((gold_idx, pred_idx),) + next_pairs,
-                ),
-            )
-
-        memo[key] = best
-        return best
-
-    return list(solve(0, 0)[4])
 
 
 def frame_label_sets(segments, frame_step, max_time, is_gold):
@@ -1680,39 +1254,6 @@ def framewise_duration_counts(
     return {"tp": tp, "fp": fp, "fn": fn}
 
 
-def timestamp_overlap_metrics(
-    gold_segments,
-    pred_segments,
-    matched_pairs,
-    raw_gold_span_count,
-    iou_threshold=None,
-):
-    if iou_threshold is None:
-        iou_threshold = TIMESTAMP_IOU_THRESHOLD
-    gold_by_index = {segment["index"]: segment for segment in gold_segments}
-    pred_by_index = {segment["index"]: segment for segment in pred_segments}
-    iou_sum = 0.0
-    hits_at_threshold = 0
-    for gold_idx, pred_idx in matched_pairs:
-        gold_span = gold_by_index[gold_idx].get("span")
-        pred_span = pred_by_index[pred_idx].get("span")
-        if gold_span is None or pred_span is None:
-            continue
-        _, iou = span_overlap_and_iou(gold_span, pred_span)
-        iou_sum += float(iou)
-        hits_at_threshold += int(iou >= float(iou_threshold))
-    gold_count = int(raw_gold_span_count)
-    return {
-        "iou_sum": iou_sum,
-        "hits_at_threshold": hits_at_threshold,
-        "gold": gold_count,
-        "mean_iou": iou_sum / gold_count if gold_count > 0 else 0.0,
-        "iou_at_threshold": (
-            hits_at_threshold / gold_count if gold_count > 0 else 0.0
-        ),
-    }
-
-
 def span_detection_counts(
     gold_segments,
     pred_segments,
@@ -1749,7 +1290,7 @@ def evaluation_metrics_for_sample(
     frame_step=None,
     max_time=30.0,
 ):
-    """The same single-, multi-, and label-only metrics as the SFT evaluator."""
+    """Score one prediction using the available emotion labels and time spans."""
     if frame_step is None:
         frame_step = EVAL_FRAME_STEP
     gold_emotions = [
@@ -2031,6 +1572,7 @@ def evaluation_metrics_for_sample(
 
 # Audio helpers
 
+
 def extract_audio(video_path, wav_path, sr=16000):
     video_path = Path(video_path)
     wav_path = Path(wav_path)
@@ -2254,6 +1796,7 @@ def resolve_media_path(
     return None, None
 
 # Text parsing helpers
+
 
 _SPEECH_PREFIX_PATTERN = (
     r"\[speech\]\s*<speaker[^>\r\n]+>\s*:\s*"
@@ -2543,7 +2086,10 @@ class AudioJsonlManualGrpoDataset(Dataset):
         self.current_epoch = 0
         self.sr = int(cfg_get(cfg, "data.sr", 16000))
         self.max_seconds = float(cfg_get(cfg, "data.max_seconds", 30.0))
-        self.cache_dir = rank_cache_dir(cfg_get(cfg, "data.cache_dir", "./cached_audio_manual_grpo"))
+        self.cache_dir = rank_cache_dir(
+            cfg_get(cfg, "data.cache_dir", "./cached_audio_manual_grpo"),
+            per_rank=bool(cfg_get(cfg, "lumi.per_rank_cache", True)),
+        )
         self.augment_edge_audio = bool(cfg_get(cfg, "augmentation.augment_edge_audio", True))
         self.prompt_builder = prompt_builder
 
@@ -2763,6 +2309,7 @@ class AudioJsonlEvalDataset(Dataset):
         skip_bad_samples=True,
         audio_path_mode=None,
         pair_group=None,
+        per_rank_cache=True,
     ):
         self.name = str(name)
         self.jsonl_path = expand_path(jsonl_path)
@@ -2771,7 +2318,7 @@ class AudioJsonlEvalDataset(Dataset):
         self.sr = sr
         self.max_seconds = max_seconds
         self.timestamp_step = timestamp_step
-        self.cache_dir = rank_cache_dir(cache_dir)
+        self.cache_dir = rank_cache_dir(cache_dir, per_rank=per_rank_cache)
         self.pair_group = pair_group
         configured_audio_path_mode = str(
             audio_path_mode or AUDIO_PATH_MODE
@@ -2975,6 +2522,7 @@ def load_eval_datasets(cfg):
                 skip_bad_samples=skip_bad_samples,
                 audio_path_mode=ds_cfg.get("audio_path_mode", AUDIO_PATH_MODE),
                 pair_group=ds_cfg.get("pair_group"),
+                per_rank_cache=bool(cfg_get(cfg, "lumi.per_rank_cache", True)),
             )
             if len(ds) > 0:
                 eval_datasets.append(ds)
@@ -3269,7 +2817,7 @@ def generate_eval_prediction(
 
 
 def summarize_eval_records(dataset_name, records, global_step, pred_path):
-    """Aggregate records exactly as the SFT generation evaluator does."""
+    """Summarize emotion and timing metrics for one evaluation dataset."""
 
     def empty_class_counts():
         return {
@@ -3814,7 +3362,7 @@ def evaluate_one_dataset_grpo(
     global_step,
     accelerator=None,
 ):
-    """Run the SFT evaluator on one DDP-sharded dataset."""
+    """Score each rank’s share of one dataset and gather predictions for reporting."""
     rank = accelerator.process_index if accelerator is not None else get_rank()
     world_size = (
         accelerator.num_processes if accelerator is not None else get_world_size()
@@ -5168,10 +4716,7 @@ def move_to_model_device(inputs, model):
 # Prompt / generation helpers
 
 def clean_generated_completion(text, tokenizer):
-    """
-    Timestamp tokens are special tokens, so we decode with skip_special_tokens=False.
-    This function removes chat/eos artifacts while preserving timestamp tokens like <|0.25|>.
-    """
+    """Remove chat delimiters while preserving the timestamp tokens in the response."""
     text = str(text)
 
     special_to_remove = []
@@ -5337,7 +4882,7 @@ def generate_completions(model, processor, sample, cfg):
     return completions, completion_token_ids, inputs
 
 
-# Log-prob and KL computation
+# Completion scoring
 
 def build_full_inputs_from_generated(
     prompt_inputs,
@@ -5587,96 +5132,6 @@ def manual_grpo_step(
         "completions": all_completions,
         "reward_details": all_reward_details,
     }
-
-
-# Saving
-
-def capture_rng_state():
-    state = {
-        "python": random.getstate(),
-        "numpy": np.random.get_state(),
-        "torch_cpu": torch.get_rng_state(),
-    }
-    if torch.cuda.is_available():
-        state["torch_cuda"] = torch.cuda.get_rng_state_all()
-    return state
-
-
-def restore_rng_state(state):
-    if not state:
-        return
-    random.setstate(state["python"])
-    np.random.set_state(state["numpy"])
-    torch.set_rng_state(state["torch_cpu"])
-    if torch.cuda.is_available() and state.get("torch_cuda") is not None:
-        torch.cuda.set_rng_state_all(state["torch_cuda"])
-
-
-def save_checkpoint(
-    model,
-    processor,
-    save_dir,
-    optimizer=None,
-    training_state=None,
-    accelerator=None,
-):
-    save_dir = Path(save_dir)
-
-    if accelerator is not None:
-        accelerator.wait_for_everyone()
-
-        if accelerator.is_main_process:
-            model_to_save = accelerator.unwrap_model(model)
-            save_dir.mkdir(parents=True, exist_ok=True)
-            model_to_save.save_pretrained(save_dir)
-            processor.save_pretrained(save_dir)
-            if optimizer is not None and training_state is not None:
-                torch.save(
-                    {
-                        "optimizer_state": optimizer.state_dict(),
-                        "training_state": dict(training_state),
-                        "rng_state": capture_rng_state(),
-                    },
-                    save_dir / "training_state.pt",
-                )
-            print(f"Saved checkpoint to {save_dir}")
-
-        accelerator.wait_for_everyone()
-        return
-
-    save_dir.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(save_dir)
-    processor.save_pretrained(save_dir)
-    if optimizer is not None and training_state is not None:
-        torch.save(
-            {
-                "optimizer_state": optimizer.state_dict(),
-                "training_state": dict(training_state),
-                "rng_state": capture_rng_state(),
-            },
-            save_dir / "training_state.pt",
-        )
-    print(f"Saved checkpoint to {save_dir}")
-
-
-def load_training_state(checkpoint_dir, optimizer):
-    state_path = Path(checkpoint_dir) / "training_state.pt"
-    if not state_path.exists():
-        raise FileNotFoundError(
-            f"Resume checkpoint is missing training_state.pt: {checkpoint_dir}"
-        )
-    try:
-        payload = torch.load(
-            state_path,
-            map_location="cpu",
-            weights_only=False,
-        )
-    except TypeError:
-        payload = torch.load(state_path, map_location="cpu")
-
-    optimizer.load_state_dict(payload["optimizer_state"])
-    restore_rng_state(payload.get("rng_state"))
-    return dict(payload["training_state"])
 
 
 def average_accumulated_gradients(model, accumulation_count):
@@ -6189,8 +5644,6 @@ def train_manual_grpo(
         print(f"Saved final GRPO model to {output_dir}")
 
 
-# Main
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -6204,9 +5657,6 @@ def main():
     cfg = load_yaml_config(args.config)
     cfg = apply_lumi_runtime_overrides(cfg)
     configure_sft_compatibility(cfg)
-
-    global GLOBAL_CFG_FOR_HELPERS
-    GLOBAL_CFG_FOR_HELPERS = cfg
 
     accelerator = create_lumi_accelerator(cfg)
 

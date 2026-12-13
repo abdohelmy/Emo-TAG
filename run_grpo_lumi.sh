@@ -34,8 +34,36 @@ export HF_DATASETS_CACHE=$WORK/hf_cache/datasets
 export SENTENCE_TRANSFORMERS_HOME=$WORK/hf_cache/sentence_transformers
 export PIP_CACHE_DIR=$WORK/pip_cache
 export TMPDIR=$WORK/tmp
+
+# Uncomment individual overrides or pass them to sbatch. Otherwise the YAML values apply.
+export GRPO_CONFIG="${GRPO_CONFIG:-grpo_lumi.yaml}"
+# export GRPO_SFT_CHECKPOINT_DIR="$WORK/checkpoints/mtag-adapter"
+# export GRPO_PROCESSOR_DIR="$WORK/checkpoints/mtag-adapter"
+# export GRPO_OUTPUT_DIR="$WORK/checkpoints/qwen2_audio_grpo_lumi_adv_timestamp"
+# export GRPO_TRAIN_CONFIG="train_datasets.json"
+# export GRPO_EVAL_CONFIG="eval_datasets.json"
+# export GRPO_SEED=42
+# export GRPO_LEARNING_RATE=1e-6
+# export GRPO_NUM_EPOCHS=1
+# export GRPO_GRAD_ACCUM_STEPS=4
+# export GRPO_NUM_GENERATIONS_PER_GPU=2
+# export GRPO_MAX_NEW_TOKENS=500
+# export GRPO_TEMPERATURE=0.9
+# export GRPO_TOP_P=0.95
+# export GRPO_KL_BETA=0.01
+# export GRPO_EVAL_EVERY_STEPS=500
+# export GRPO_SAVE_EVERY_STEPS=250
+# export GRPO_LOG_EVERY_STEPS=10
+
+# Pass the key through the job environment. A blank key skips W&B.
 export WANDB_API_KEY="${WANDB_API_KEY:-}"
-if [[ -n "${WANDB_API_KEY//[[:space:]]/}" && "${WANDB_MODE:-}" != disabled ]]; then
+export WANDB_MODE="${WANDB_MODE:-online}"
+# export WANDB_PROJECT="lumi-grpo"
+# export WANDB_ENTITY="your-team"
+# export WANDB_RUN_NAME="grpo-$SLURM_JOB_ID"
+# export GRPO_WANDB_LOG_EVERY_STEPS=10
+# export GRPO_WANDB_LOG_COMPLETIONS_EVERY_STEPS=250
+if [[ -n "${WANDB_API_KEY//[[:space:]]/}" && "$WANDB_MODE" != disabled ]]; then
     export WANDB_DIR="${WANDB_DIR:-$WORK/wandb}"
     mkdir -p "$WANDB_DIR"
 fi
@@ -48,8 +76,6 @@ export OMP_NUM_THREADS=7
 # Leave 4-bit loading off unless bitsandbytes has been tested with ROCm.
 export LUMI_FORCE_NO_4BIT=true
 export LUMI_PER_RANK_CACHE=true
-
-export WANDB_MODE=${WANDB_MODE:-online}
 
 echo "WORK=$WORK"
 echo "CODE_DIR=$CODE_DIR"
@@ -64,5 +90,5 @@ python -m torch.distributed.run \
   --standalone \
   --nproc_per_node=8 \
   train_grpo.py \
-  --config grpo_lumi.yaml
+  --config \"\$GRPO_CONFIG\"
 "

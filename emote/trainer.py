@@ -1,38 +1,24 @@
-"""Trainer for audio emotion training."""
+"""Compute M-TAG losses, schedule masking and auxiliary weights, and collect diagnostics."""
 
-from .distributed import unwrap_model_for_generation
-from .backbones import is_language_module, text_rotary_tensor
 import math
 import re
+
 import torch
 import torch.nn.functional as F
 from torch.optim.lr_scheduler import LambdaLR
 from transformers import Trainer, TrainerCallback
-from .config import (
-    TIMESTAMP_STEP,
-)
+
+from .backbones import is_language_module, text_rotary_tensor
+from .config import TIMESTAMP_STEP
+from .distributed import unwrap_model_for_generation
+
 
 class WeightedSFTTrainer(Trainer):
-    """
-    Trainer with token-level auxiliary objectives:
+    """Combine next-token supervision with M-TAG emotion and timestamp losses.
 
-    1) vanilla next-token CE over all assistant target tokens
-    2) per-sample sum of CE over ground-truth start timestamp positions
-    3) per-sample sum of CE over ground-truth end timestamp positions
-    4) per-sample sum of restricted CE over emotion first-token candidates
-    5) optional distance-based coefficient inside start/end timestamp CE
-    6) categorical modality-masked emotion-token supervision
-    7) always-masked timestamp supervision while timestamp CE is active
-
-    LOSS_MODE can enable any non-empty combination of SFT, timestamp, and
-    emotion objectives. Span losses are summed inside each sample and the
-    resulting sample sums are averaged across the batch. When enabled, the
-    complete SFT objective uses the ordinary unmasked forward. Restricted
-    emotion CE uses a stochastic, audio-preserving view adapted to the target
-    fields that are present. Each timestamp sample with textual context gets
-    exactly one alternate row: it follows the selected emotion view or falls
-    back to the original audio-only view. All required rows are batched into
-    one alternate forward without duplicate sample rows.
+    SFT uses the unmasked input. Auxiliary losses sum the supervised spans
+    within each sample, then average the sums across the batch. When both
+    objectives need a masked view, they share one extra row per sample.
     """
 
     MAX_LOGGED_EMOTION_SPANS = 4
@@ -2934,6 +2920,7 @@ class WeightedSFTTrainer(Trainer):
                     )
 
         return (loss, outputs) if return_outputs else loss
+
 
 class DatasetWarmupCallback(TrainerCallback):
     """Update the training dataset's active curriculum stage from TrainerState."""

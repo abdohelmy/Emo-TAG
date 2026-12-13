@@ -1,35 +1,15 @@
-"""Config for audio emotion training."""
+"""Read and validate M-TAG training settings from the environment."""
 
 import math
 import os
 import re
 from pathlib import Path
-from .tracking import wandb_enabled
+
 from .backbones import resolve_backbone
-
-def env_bool(name, default):
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
-
-def env_int(name, default):
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return int(value)
-
-def env_float(name, default):
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return float(value)
-
-def env_optional_int(name, default=None):
-    value = os.environ.get(name)
-    if value is None or str(value).strip().lower() in {"", "none", "null"}:
-        return default
-    return int(value)
+from .environment import env_bool, env_float, env_int, env_optional_int
+from .metrics import TIMESTAMP_IOU_THRESHOLD as TIMESTAMP_IOU_THRESHOLD
+from .prompts import DEFAULT_PROMPTS, prompts_for_mode
+from .tracking import wandb_enabled
 
 WORK = Path(os.environ.get("WORK", ".")).expanduser()
 
@@ -64,15 +44,9 @@ TIMESTAMP_STEP = env_float("TIMESTAMP_STEP", 0.25)
 
 TARGET_MODE = os.environ.get("TARGET_MODE", "speech_emotion").strip().lower()
 
-TIMESTAMP_TARGET_MODES = {
-    "speech_timestamp_emotion",
-    "speech_timestamp_sentiment_emotion",
-    "speech_timestamp_tone_emotion",
-    "tone_timestamp_emotion",
-    "timestamp_emotion",
-}
+TIMESTAMP_TARGET_MODES = set(DEFAULT_PROMPTS) - {"speech_emotion"}
 
-if TARGET_MODE not in {"speech_emotion", *TIMESTAMP_TARGET_MODES}:
+if TARGET_MODE not in DEFAULT_PROMPTS:
     raise ValueError(
         "TARGET_MODE must be one of: speech_emotion, speech_timestamp_emotion, "
         "speech_timestamp_sentiment_emotion, speech_timestamp_tone_emotion, "
@@ -165,188 +139,20 @@ if AUDIO_PATH_MODE not in {"json_audio_path", "original_audio_path"}:
         f"Got: {AUDIO_PATH_MODE!r}"
     )
 
-SPEECH_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "SPEECH_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert. Follow the requested output format exactly "
-        "and base the answer only on audible evidence."
-    ),
-)
+PROMPTS_BY_MODE = {mode: prompts_for_mode(mode) for mode in DEFAULT_PROMPTS}
+for mode, prompts in PROMPTS_BY_MODE.items():
+    for role, prompt_value in zip(("SYSTEM", "USER"), prompts):
+        prompt_env_name = f"{mode.upper()}_{role}_PROMPT"
+        if not prompt_value.strip():
+            raise ValueError(f"{prompt_env_name} must not be empty.")
 
-SPEECH_EMOTION_USER_PROMPT = os.environ.get(
-    "SPEECH_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and output the speech followed by its emotion.\n\n"
-        "Output exactly in this format:\n"
-        "[speech] <speakerX>: \"transcript\", [emotion] emotion label.\n\n"
-        "For multiple utterances, output one line per utterance in chronological order. "
-        "Do not output timestamps or tone descriptions."
-    ),
-)
-
-SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert. Follow the requested output format exactly "
-        "and base the answer only on audible evidence."
-    ),
-)
-
-SPEECH_TIMESTAMP_EMOTION_USER_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and output timestamped speech followed by its emotion.\n\n"
-        "Output exactly in this format:\n"
-        "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-        "[emotion] emotion label.\n\n"
-        "For multiple utterances, output one line per utterance in chronological order. "
-        "Do not output tone descriptions."
-    ),
-)
-
-SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert in emotion recognition.\n\n"
-        "Guidelines:\n"
-        "- Focus only on the audio.\n"
-        "- Infer speech before sentiment and emotion.\n"
-        "- Use timestamp tokens exactly as provided.\n"
-        "- Follow the requested output format exactly."
-    ),
-)
-
-SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-        "First determine the speaker's speech, then output the sentiment and final emotion label.\n\n"
-        "Output exactly in this format:\n"
-        "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-        "[sentiment] sentiment label, [emotion] emotion label.\n\n"
-        "Requirements:\n"
-        "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-        "- The sentiment label must describe the speaker's expressed polarity.\n"
-        "- The emotion label must be the final affective interpretation of the audio.\n"
-        "- For multiple utterances, output one line per utterance in chronological order.\n"
-        "- Do not output tone descriptions."
-    ),
-)
-
-SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert in emotion recognition.\n\n"
-        "Guidelines:\n"
-        "- Focus only on the audio.\n"
-        "- Infer speech and tone before emotion.\n"
-        "- Use timestamp tokens exactly as provided.\n"
-        "- Follow the requested output format exactly."
-    ),
-)
-
-SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT = os.environ.get(
-    "SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-        "First determine the speaker's speech and tone, then output the final emotion label.\n\n"
-        "Output exactly in this format:\n"
-        "[speech] <speakerX>: \"transcript\" from <|0.00|>s to <|0.25|>s, "
-        "[tone] tone description, [emotion] emotion label.\n\n"
-        "Requirements:\n"
-        "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-        "- The tone description must describe the speaker's audible vocal delivery.\n"
-        "- The emotion label must be the final affective interpretation of the audio.\n"
-        "- For multiple utterances, output one line per utterance in chronological order.\n"
-        "- Do not output sentiment labels."
-    ),
-)
-
-TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert in emotion recognition.\n\n"
-        "Guidelines:\n"
-        "- Focus only on the audio.\n"
-        "- Infer tone before emotion.\n"
-        "- Use timestamp tokens exactly as provided.\n"
-        "- Follow the requested output format exactly."
-    ),
-)
-
-TONE_TIMESTAMP_EMOTION_USER_PROMPT = os.environ.get(
-    "TONE_TIMESTAMP_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and generate one structured annotation for emotion recognition.\n\n"
-        "First determine the speaker's tone, then output the final emotion label.\n\n"
-        "Output exactly in this format:\n"
-        "[tone] <speakerX>: \"tone description\" from <|0.00|>s to <|0.25|>s,\n"
-        "[emotion] emotion label.\n\n"
-        "Requirements:\n"
-        "- Use valid timestamp tokens such as <|0.00|>, <|0.25|>, <|0.50|>, and so on.\n"
-        "- The emotion label must be the final affective interpretation of the audio."
-    ),
-)
-
-TIMESTAMP_EMOTION_SYSTEM_PROMPT = os.environ.get(
-    "TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-    (
-        "You are an affective audio expert. Follow the requested output format exactly "
-        "and base the answer only on audible evidence."
-    ),
-)
-
-TIMESTAMP_EMOTION_USER_PROMPT = os.environ.get(
-    "TIMESTAMP_EMOTION_USER_PROMPT",
-    (
-        "Analyze the input audio and output the time span and emotion for each audible segment.\n\n"
-        "Output exactly in this format:\n"
-        "from <|0.00|>s to <|0.25|>s, [emotion] emotion label.\n\n"
-        "For multiple segments, output one line per segment in chronological order. "
-        "Do not output speech transcripts or tone descriptions."
-    ),
-)
-
-for prompt_env_name, prompt_value in (
-    ("SPEECH_EMOTION_SYSTEM_PROMPT", SPEECH_EMOTION_SYSTEM_PROMPT),
-    ("SPEECH_EMOTION_USER_PROMPT", SPEECH_EMOTION_USER_PROMPT),
-    (
-        "SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-        SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT,
-    ),
-    (
-        "SPEECH_TIMESTAMP_EMOTION_USER_PROMPT",
-        SPEECH_TIMESTAMP_EMOTION_USER_PROMPT,
-    ),
-    (
-        "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT",
-        SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT,
-    ),
-    (
-        "SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT",
-        SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT,
-    ),
-    (
-        "SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT",
-        SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT,
-    ),
-    (
-        "SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT",
-        SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT,
-    ),
-    (
-        "TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT",
-        TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT,
-    ),
-    (
-        "TONE_TIMESTAMP_EMOTION_USER_PROMPT",
-        TONE_TIMESTAMP_EMOTION_USER_PROMPT,
-    ),
-    ("TIMESTAMP_EMOTION_SYSTEM_PROMPT", TIMESTAMP_EMOTION_SYSTEM_PROMPT),
-    ("TIMESTAMP_EMOTION_USER_PROMPT", TIMESTAMP_EMOTION_USER_PROMPT),
-):
-    if not prompt_value.strip():
-        raise ValueError(f"{prompt_env_name} must not be empty.")
+# Keep the named constants available to scripts importing them from train_mtag.
+SPEECH_EMOTION_SYSTEM_PROMPT, SPEECH_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["speech_emotion"]
+SPEECH_TIMESTAMP_EMOTION_SYSTEM_PROMPT, SPEECH_TIMESTAMP_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["speech_timestamp_emotion"]
+SPEECH_TIMESTAMP_SENTIMENT_EMOTION_SYSTEM_PROMPT, SPEECH_TIMESTAMP_SENTIMENT_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["speech_timestamp_sentiment_emotion"]
+SPEECH_TIMESTAMP_TONE_EMOTION_SYSTEM_PROMPT, SPEECH_TIMESTAMP_TONE_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["speech_timestamp_tone_emotion"]
+TONE_TIMESTAMP_EMOTION_SYSTEM_PROMPT, TONE_TIMESTAMP_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["tone_timestamp_emotion"]
+TIMESTAMP_EMOTION_SYSTEM_PROMPT, TIMESTAMP_EMOTION_USER_PROMPT = PROMPTS_BY_MODE["timestamp_emotion"]
 
 EVAL_FRAME_STEP = env_float("EVAL_FRAME_STEP", 0.25)
 
@@ -359,8 +165,6 @@ SPAN_TOLERANCE_MAX_FRACTION = env_float("SPAN_TOLERANCE_MAX_FRACTION", 0.25)
 SPAN_TOLERANCE_MIN_SEC = env_float("SPAN_TOLERANCE_MIN_SEC", TIMESTAMP_STEP)
 
 SPAN_EVAL_TOLERANCES = (SPAN_TOLERANCE_025, SPAN_TOLERANCE_050)
-
-TIMESTAMP_IOU_THRESHOLD = 0.70
 
 USE_4BIT = env_bool("USE_4BIT", False)
 
@@ -706,15 +510,12 @@ EMOTION_MAP = {
 
     "neutral": "neutral",
     "frustration": "frustration",
-    # "frustration": "anger",
     "anger": "anger",
     "angry": "anger",
     "sadness": "sadness",
-    "sad": "sadness",
     "happiness": "happiness",
     "happy": "happiness",
     "joy": "happiness",
-    # "excitement": "excitement",
     "amused": "happiness",
     "excitement": "happiness",
     "surprise": "surprise",

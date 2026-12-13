@@ -1,10 +1,10 @@
-"""Annotations for audio emotion training."""
+"""Parse structured targets, select gold annotations, and score individual predictions."""
 
-import math
 import re
 from collections import defaultdict
+
 import numpy as np
-from emote.metrics import clean_span, precision_recall_f1_from_counts, span_overlap_and_iou
+
 from .config import (
     AUTO_SCALE_MAX_NEW_TOKENS_FOR_CONCAT,
     EMOTION_MAP,
@@ -14,8 +14,19 @@ from .config import (
     SPAN_TOLERANCE_MIN_SEC,
     TARGET_MODE,
     TARGET_TEXT_FIELD,
-    TIMESTAMP_IOU_THRESHOLD,
 )
+from .metrics import (
+    clean_span,
+    match_segments_by_time,
+    precision_recall_f1_from_counts,
+    span_overlap_and_iou,
+    timestamp_overlap_metrics,
+)
+from .timestamps import make_timestamp_tokens as make_timestamp_tokens
+from .timestamps import quantize_timestamps
+from .timestamps import round_timestamp_half_up as round_timestamp_half_up
+from .timestamps import shift_timestamp_tokens as shift_timestamp_tokens
+
 
 def normalize_emotion_label(label):
     if label is None:
@@ -25,14 +36,9 @@ def normalize_emotion_label(label):
     key = key.strip(".")
     return EMOTION_MAP.get(key, key)
 
-def extract_emotions_from_text(text):
-    """Return all [emotion] labels in order.
 
-    This is important for concatenated utterances, where a single target can
-    contain multiple ordered affective events:
-        [speech] ..., [tone] ..., [emotion] neutral.
-        [speech] ..., [tone] ..., [emotion] anger.
-    """
+def extract_emotions_from_text(text):
+    """Return one label per [emotion] tag in the order it appears."""
     if not text:
         return []
 
@@ -43,6 +49,7 @@ def extract_emotions_from_text(text):
     )
 
     return [normalize_emotion_label(m) for m in matches]
+
 
 def extract_emotion_from_text(text):
     """Backward-compatible single-label helper: return the last emotion."""
@@ -57,6 +64,7 @@ def normalize_sentiment_label(label):
         return None
     value = str(label).strip().lower().strip(".,")
     return value or None
+
 
 def extract_sentiments_from_text(text):
     """Return all [sentiment] labels in target order."""
@@ -74,6 +82,7 @@ def extract_sentiments_from_text(text):
         if sentiment is not None
     ]
 
+
 def find_sentiment_label_char_spans(text):
     """Return character spans for every sentiment label in target order."""
     if not text:
@@ -85,6 +94,7 @@ def find_sentiment_label_char_spans(text):
         flags=re.IGNORECASE,
     )
     return [match.span(1) for match in matches]
+
 
 def find_emotion_label_char_spans(text):
     """Return character spans for every emotion label in target order.
@@ -103,6 +113,7 @@ def find_emotion_label_char_spans(text):
     )
     return [m.span(1) for m in matches]
 
+
 def _trim_char_span(text, start, end, strip_chars=" \t\r\n,"):
     """Trim delimiters while preserving absolute character offsets."""
     while start < end and text[start] in strip_chars:
@@ -110,6 +121,7 @@ def _trim_char_span(text, start, end, strip_chars=" \t\r\n,"):
     while end > start and text[end - 1] in strip_chars:
         end -= 1
     return start, end
+
 
 def find_speech_token_char_spans(text):
     """Return transcript-only spans from each structured [speech] section."""
@@ -154,6 +166,7 @@ def find_speech_token_char_spans(text):
 
     return spans
 
+
 def find_tone_token_char_spans(text):
     """Return tone-description spans without timestamps or structural text."""
     if not text:
@@ -195,6 +208,7 @@ def find_tone_token_char_spans(text):
 
     return spans
 
+
 def find_timestamp_start_end_char_spans(text):
     """Return character spans for start and end timestamp tokens in order.
 
@@ -229,6 +243,7 @@ def find_timestamp_start_end_char_spans(text):
 
     return start_spans, end_spans
 
+
 def normalize_emotions_in_text(text):
     if not text:
         return text
@@ -242,6 +257,7 @@ def normalize_emotions_in_text(text):
         text,
         flags=re.IGNORECASE,
     )
+
 
 def extract_target_segments_for_modes(text):
     """Extract ordered speech/tone/timestamp/sentiment/emotion target pieces."""
@@ -377,6 +393,7 @@ def extract_target_segments_for_modes(text):
 
     return segments
 
+
 def build_speech_timestamp_emotion_target_text(text):
     """Convert a full target into [speech] + timestamp + [emotion] format."""
     parts = []
@@ -399,6 +416,7 @@ def build_speech_timestamp_emotion_target_text(text):
 
     return "\n".join(parts)
 
+
 def build_speech_timestamp_sentiment_emotion_target_text(text):
     """Convert a full target into speech + timestamp + sentiment + emotion format."""
     segments = extract_target_segments_for_modes(text)
@@ -419,6 +437,7 @@ def build_speech_timestamp_sentiment_emotion_target_text(text):
 
     return "\n".join(parts)
 
+
 def build_speech_timestamp_tone_emotion_target_text(text):
     """Convert a full target into speech + timestamp + tone + emotion format."""
     segments = extract_target_segments_for_modes(text)
@@ -438,6 +457,7 @@ def build_speech_timestamp_tone_emotion_target_text(text):
 
     return "\n".join(parts)
 
+
 def build_tone_timestamp_emotion_target_text(text):
     """Convert a full target into [tone] + timestamp + [emotion] format."""
     parts = []
@@ -452,6 +472,7 @@ def build_tone_timestamp_emotion_target_text(text):
 
     return "\n".join(parts)
 
+
 def build_timestamp_emotion_target_text(text):
     """Convert a full target into timestamp + [emotion] format."""
     parts = []
@@ -462,6 +483,7 @@ def build_timestamp_emotion_target_text(text):
         )
 
     return "\n".join(parts)
+
 
 def build_speech_emotion_target_text(text):
     """Convert a full target into [speech] + [emotion] format."""
@@ -489,6 +511,7 @@ def build_speech_emotion_target_text(text):
             parts.append(f"[speech] {speech}, [emotion] {emotion}.")
 
     return "\n".join(parts)
+
 
 def prepare_target_text(target, max_time=30.0, step=0.25, target_mode=TARGET_MODE):
     """Normalize and convert a source target into one of the supported SFT formats."""
@@ -538,14 +561,9 @@ def prepare_target_text(target, max_time=30.0, step=0.25, target_mode=TARGET_MOD
 
     return target.strip()
 
-def get_target_text(record, target_text_field=TARGET_TEXT_FIELD):
-    """
-    Return the selected target text used for training/evaluation.
 
-    TARGET_TEXT_FIELD=auto preserves the previous fallback order.
-    TARGET_TEXT_FIELD=target_text uses only record/event target_text.
-    TARGET_TEXT_FIELD=alternative_original_timeline_target uses only that field.
-    """
+def get_target_text(record, target_text_field=TARGET_TEXT_FIELD):
+    """Look for the selected field on the record and its events. Auto mode prefers final_target_text."""
     if target_text_field and target_text_field != "auto":
         value = record.get(target_text_field)
         if isinstance(value, str) and value.strip():
@@ -578,12 +596,14 @@ def get_target_text(record, target_text_field=TARGET_TEXT_FIELD):
 
     return ""
 
+
 def get_prepared_or_selected_target_text(record):
     """Use prepared final_target_text when loaders have already built it."""
     value = record.get("final_target_text")
     if isinstance(value, str) and value.strip():
         return value.strip()
     return get_target_text(record)
+
 
 def get_gold_emotions(record):
     """Return all gold emotion labels in target order.
@@ -622,12 +642,14 @@ def get_gold_emotions(record):
 
     return emotions
 
+
 def get_gold_emotion(record):
     """Backward-compatible single-label helper: return the last gold emotion."""
     emotions = get_gold_emotions(record)
     if emotions:
         return emotions[-1]
     return "unknown"
+
 
 def keep_sample(record):
     bad_consistency = {"inconsistent", "unclear"}
@@ -669,6 +691,7 @@ def keep_sample(record):
 
     return True
 
+
 def keep_eval_sample(record):
     """Evaluation requires at least one valid gold emotion.
 
@@ -681,42 +704,6 @@ def keep_eval_sample(record):
         return False
     return True
 
-def make_timestamp_tokens(max_time=30.0, step=0.25):
-    return [f"<|{i * step:.2f}|>" for i in range(int(max_time / step) + 1)]
-
-def round_timestamp_half_up(timestamp, step):
-    """Round a non-negative timestamp to the nearest bin, with ties upward."""
-    if step <= 0.0:
-        raise ValueError(f"Timestamp step must be positive, got {step}.")
-
-    return math.floor((timestamp / step) + 0.5) * step
-
-def quantize_timestamps(text, max_time=30.0, step=0.25):
-    if not text:
-        return text
-
-    def repl(m):
-        t = float(m.group(1))
-        t = max(0.0, min(t, max_time))
-        q = round_timestamp_half_up(t, step)
-        q = max(0.0, min(q, max_time))
-        return f"<|{q:.2f}|>"
-
-    return re.sub(r"<\|(\d+(?:\.\d+)?)\|>", repl, text)
-
-def shift_timestamp_tokens(text, shift_sec, max_time=30.0, step=0.25):
-    if not text:
-        return text
-
-    def repl(m):
-        t = float(m.group(1))
-        t = t + shift_sec
-        t = max(0.0, min(t, max_time))
-        q = round_timestamp_half_up(t, step)
-        q = max(0.0, min(q, max_time))
-        return f"<|{q:.2f}|>"
-
-    return re.sub(r"<\|(\d+(?:\.\d+)?)\|>", repl, text)
 
 def parse_ts_token(token):
     m = re.match(r"<\|(\d+(?:\.\d+)?)\|>", token)
@@ -725,6 +712,7 @@ def parse_ts_token(token):
         return None
 
     return float(m.group(1))
+
 
 def extract_timestamp_spans(text):
     """
@@ -768,16 +756,9 @@ def extract_timestamp_spans(text):
 
     return fallback_spans
 
+
 def get_gold_spans(record):
-    """
-    Prefer timestamps from target text.
-
-    For your MELD example, this correctly returns:
-        [(0.00, 0.50)]
-
-    instead of falling back to:
-        start=0.0, end=0.504
-    """
+    """Prefer the quantized target spans and fall back to event times in seconds."""
     target = get_prepared_or_selected_target_text(record)
     spans = extract_timestamp_spans(target)
 
@@ -845,6 +826,7 @@ def emotion_f1_averages_from_class_counts(class_counts):
         "total_support": total_support,
     }
 
+
 def fear_frustration_merged_match(gold_emotion, pred_emotion):
     """Return True for an exact match or a fear/frustration interchange."""
     gold_emotion = normalize_emotion_label(gold_emotion)
@@ -852,6 +834,7 @@ def fear_frustration_merged_match(gold_emotion, pred_emotion):
     if gold_emotion == pred_emotion:
         return True
     return {gold_emotion, pred_emotion} == {"fear", "frustration"}
+
 
 def emotion_class_counts_from_segments(
     gold_segments,
@@ -901,6 +884,7 @@ def emotion_class_counts_from_segments(
 
     return counts
 
+
 def emotion_class_counts_from_ordered_labels(gold_emotions, pred_emotions):
     """Build per-class counts when timestamps are intentionally absent."""
     counts = {}
@@ -935,41 +919,6 @@ def emotion_class_counts_from_ordered_labels(gold_emotions, pred_emotions):
             bucket(gold_label)["true_positive"] += 1
 
     return counts
-
-def timestamp_overlap_metrics(
-    gold_segments,
-    pred_segments,
-    matched_pairs,
-    raw_gold_span_count,
-    iou_threshold=TIMESTAMP_IOU_THRESHOLD,
-):
-    """Return gold-normalized mean temporal IoU and IoU@threshold."""
-    gold_by_index = {segment["index"]: segment for segment in gold_segments}
-    pred_by_index = {segment["index"]: segment for segment in pred_segments}
-
-    iou_sum = 0.0
-    hits_at_threshold = 0
-    for gold_idx, pred_idx in matched_pairs:
-        gold_span = gold_by_index[gold_idx].get("span")
-        pred_span = pred_by_index[pred_idx].get("span")
-        if gold_span is None or pred_span is None:
-            continue
-        _, iou = span_overlap_and_iou(gold_span, pred_span)
-        iou_sum += float(iou)
-        hits_at_threshold += int(iou >= float(iou_threshold))
-
-    gold_count = int(raw_gold_span_count)
-    return {
-        "iou_sum": iou_sum,
-        "hits_at_threshold": int(hits_at_threshold),
-        "gold": gold_count,
-        "mean_iou": iou_sum / gold_count if gold_count > 0 else 0.0,
-        "iou_at_threshold": (
-            hits_at_threshold / gold_count
-            if gold_count > 0
-            else 0.0
-        ),
-    }
 
 
 def build_segments(emotions, spans):
@@ -1016,84 +965,9 @@ def effective_span_tolerance(gold_span, nominal_tolerance):
         max(float(SPAN_TOLERANCE_MIN_SEC), duration_based),
     )
 
-def match_segments_by_time(gold_segments, pred_segments):
-    """Gold-anchored, monotonic, one-to-one maximum-overlap matching.
-
-    A predicted segment is eligible only when it has positive temporal overlap
-    with a gold segment. Dynamic programming maximizes total overlap, then number
-    of matches, total IoU, and finally minimizes boundary error.
-    """
-    gold_entries = [
-        (segment["index"], segment["span"])
-        for segment in gold_segments
-        if segment["span"] is not None
-    ]
-    pred_entries = [
-        (segment["index"], segment["span"])
-        for segment in pred_segments
-        if segment["span"] is not None
-    ]
-
-    gold_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-    pred_entries.sort(key=lambda item: (item[1][0], item[1][1], item[0]))
-
-    memo = {}
-
-    def better(a, b):
-        # total_overlap, num_matches, total_iou, total_boundary_error, pairs
-        if abs(a[0] - b[0]) > 1e-12:
-            return a if a[0] > b[0] else b
-        if a[1] != b[1]:
-            return a if a[1] > b[1] else b
-        if abs(a[2] - b[2]) > 1e-12:
-            return a if a[2] > b[2] else b
-        if abs(a[3] - b[3]) > 1e-12:
-            return a if a[3] < b[3] else b
-        return a
-
-    def solve(gold_pos, pred_pos):
-        key = (gold_pos, pred_pos)
-        if key in memo:
-            return memo[key]
-
-        if gold_pos >= len(gold_entries) or pred_pos >= len(pred_entries):
-            result = (0.0, 0, 0.0, 0.0, ())
-            memo[key] = result
-            return result
-
-        best = solve(gold_pos + 1, pred_pos)
-        best = better(best, solve(gold_pos, pred_pos + 1))
-
-        gold_idx, gold_span = gold_entries[gold_pos]
-        pred_idx, pred_span = pred_entries[pred_pos]
-        overlap, iou = span_overlap_and_iou(gold_span, pred_span)
-        start_error = abs(pred_span[0] - gold_span[0])
-        end_error = abs(pred_span[1] - gold_span[1])
-
-        if overlap > 0.0:
-            (
-                next_overlap,
-                next_matches,
-                next_iou,
-                next_boundary_error,
-                next_pairs,
-            ) = solve(gold_pos + 1, pred_pos + 1)
-            matched = (
-                next_overlap + overlap,
-                next_matches + 1,
-                next_iou + iou,
-                next_boundary_error + start_error + end_error,
-                ((gold_idx, pred_idx),) + next_pairs,
-            )
-            best = better(best, matched)
-
-        memo[key] = best
-        return best
-
-    return list(solve(0, 0)[4])
 
 def frame_label_sets(segments, frame_step=0.25, max_time=30.0, is_gold=False):
-    """Map each 0.25-second frame to the set of active emotion labels."""
+    """Map each time bin to the set of emotion labels active in it."""
     frame_step = float(frame_step)
     max_time = float(max_time)
     max_frames = int(np.ceil(max_time / frame_step))
@@ -1126,6 +1000,7 @@ def frame_label_sets(segments, frame_step=0.25, max_time=30.0, is_gold=False):
             frame_to_labels[frame_idx].add(emotion)
 
     return frame_to_labels
+
 
 def framewise_duration_counts(
     gold_segments,
@@ -1162,6 +1037,7 @@ def framewise_duration_counts(
 
     return {"tp": tp, "fp": fp, "fn": fn}
 
+
 def span_detection_counts(
     gold_segments,
     pred_segments,
@@ -1191,6 +1067,7 @@ def span_detection_counts(
         "pred": int(evaluated_pred_span_count),
     }
 
+
 def evaluation_metrics_for_sample(
     gold_emotions,
     gold_spans,
@@ -1199,7 +1076,7 @@ def evaluation_metrics_for_sample(
     frame_step=0.25,
     max_time=30.0,
 ):
-    """Compute emotion metrics in both ablations and temporal metrics when possible."""
+    """Score emotions and compute temporal metrics when the target includes timestamps."""
     gold_emotions = [
         normalize_emotion_label(emotion)
         for emotion in (gold_emotions or [])
@@ -1492,6 +1369,7 @@ def evaluation_metrics_for_sample(
 
     return output
 
+
 def eval_metadata_without_audio(dataset, index):
     """Read gold metadata without loading audio, used when generation fails."""
     try:
@@ -1530,6 +1408,7 @@ def eval_metadata_without_audio(dataset, index):
         "gold_spans": [],
     }
 
+
 def count_target_segments(text):
     """Estimate the number of output segments in a gold/predicted target."""
     if not text:
@@ -1541,6 +1420,7 @@ def count_target_segments(text):
         len(re.findall(r"\[emotion\]", text, flags=re.IGNORECASE)),
         len(extract_timestamp_spans(text)),
     )
+
 
 def scaled_max_new_tokens_for_target(
     base_max_new_tokens,

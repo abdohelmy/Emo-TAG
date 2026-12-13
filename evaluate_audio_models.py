@@ -1,7 +1,7 @@
+"""Run configured audio models and score their emotion labels and time spans."""
 
 from __future__ import annotations
 
-from emote.tracking import wandb_enabled
 import argparse
 import gc
 import json
@@ -9,9 +9,9 @@ import os
 import re
 import socket
 import subprocess
-from datetime import timedelta
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -20,6 +20,10 @@ import numpy as np
 import torch
 import transformers as transformers_lib
 from torch.utils.data import Dataset
+
+from emote.environment import env_bool, env_float, env_int, env_optional_int
+from emote.timestamps import make_timestamp_tokens
+from emote.tracking import wandb_enabled
 
 try:
     from transformers import (
@@ -62,34 +66,6 @@ def expand_path(value: Any) -> Any:
 
 def safe_name_for_file(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "item"
-
-
-def env_bool(name: str, default: bool) -> bool:
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
-
-
-def env_int(name: str, default: int) -> int:
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return int(value)
-
-
-def env_float(name: str, default: float) -> float:
-    value = os.environ.get(name)
-    if value is None or str(value).strip() == "":
-        return default
-    return float(value)
-
-
-def env_optional_int(name: str, default: Optional[int] = None) -> Optional[int]:
-    value = os.environ.get(name)
-    if value is None or str(value).strip().lower() in {"", "none", "null"}:
-        return default
-    return int(value)
 
 
 def write_json(path: Path, obj: Any) -> None:
@@ -272,10 +248,6 @@ def get_gold_emotions(record: Dict[str, Any]) -> List[str]:
 
 
 # Timestamp helpers
-
-
-def make_timestamp_tokens(max_time: float = 30.0, step: float = 0.25) -> List[str]:
-    return [f"<|{i * step:.2f}|>" for i in range(int(max_time / step) + 1)]
 
 
 def parse_ts_token(token: str) -> Optional[float]:
@@ -751,6 +723,7 @@ def evaluation_metrics_for_sample(
         })
 
     return output
+
 
 def count_target_segments(text: str) -> int:
     if not text:
@@ -1341,7 +1314,6 @@ class BaseBackend:
         if self.cfg.get("device_map") is not None:
             return
         self.model.to(self.device)
-
 
     def tensor_to_device(self, value: Any) -> Any:
         """Move processor outputs to this rank's device with safe dtypes.
@@ -2145,6 +2117,7 @@ def score_one_raw_record(
 
     return result
 
+
 def score_raw_records_local_shard(
     extractor: Qwen3Extractor,
     raw_records: List[Dict[str, Any]],
@@ -2350,6 +2323,7 @@ def summarize_records(
         summary["multi_span_timestamp_span_mae_sec"] = mean_or_none(multi["span_errors"])
 
     return summary
+
 
 def wandb_init_for_model(args: argparse.Namespace, model_cfg: Dict[str, Any]) -> Any:
     if not args.wandb or not wandb_enabled() or not is_rank0():
@@ -2681,16 +2655,10 @@ def write_default_config(path: str) -> None:
 
 
 def apply_batch_environment_overrides(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Apply the runtime controls exported by the user's LUMI batch file.
+    """Apply job settings after reading the model and prompt configuration.
 
-    The JSON file defines models and prompts. Explicit Slurm/batch environment
-    variables take precedence for paths, precision, batch sizes, generation
-    limits, error handling, and Weights & Biases metadata.
-
-    ``OUTPUT_DIR`` is intentionally not consumed because the supplied batch file
-    uses it for training checkpoints. Use ``EVAL_OUTPUT_DIR`` to override the
-    evaluation output directory.
-    """
+    EVAL_OUTPUT_DIR selects the prediction directory. OUTPUT_DIR belongs
+    to the training job and may point to a checkpoint."""
     cfg = dict(raw or {})
 
     string_overrides = {

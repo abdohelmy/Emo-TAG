@@ -4,8 +4,7 @@
 model:
   base_model_id: Qwen/Qwen2-Audio-7B-Instruct
 
-  # Directory containing adapter_config.json.
-  # Set this to the SFT checkpoint directory.
+  # SFT adapter directory containing adapter_config.json.
   sft_checkpoint_dir: $WORK/checkpoints/mtag-adapter
 
   # Use the SFT checkpoint directory if it also contains the saved processor.
@@ -45,8 +44,7 @@ training:
   grad_accum_steps: 4
   max_grad_norm: 1.0
 
-  # One completion per GPU gives group size = 8 on an 8-GPU node.
-  # Increase if GPU memory allows.
+  # Eight GPUs generate 16 completions per prompt with this setting.
   num_generations_per_gpu: 2
   max_new_tokens: 500
   temperature: 0.9
@@ -56,6 +54,7 @@ training:
   save_every_steps: 250
 
   mixed_precision: bf16
+  # The LUMI launcher defaults to static DDP and forces this off unless LUMI_FORCE_DDP_READY_FIX=false.
   ddp_find_unused_parameters: true
   process_group_timeout_sec: 7200
 
@@ -65,7 +64,6 @@ grpo:
 
 kl:
   # The reference model roughly doubles model memory use.
-  # Enable once the policy-only run fits in memory.
   use_kl_penalty: true
   use_non_negative_kl: true
   beta: 0.01

@@ -1,35 +1,33 @@
-"""Models for audio emotion training."""
+"""Load audio backbones and configure LoRA, timestamp tokens, and trainable projectors."""
 
 import os
+
 import torch
-from transformers import AutoProcessor, BitsAndBytesConfig
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from .backbones import (resolve_backbone, model_class_for, is_language_module,
-                        projector_modules_for, is_projector_parameter)
-from .annotations import (
-    make_timestamp_tokens,
+from transformers import AutoProcessor, BitsAndBytesConfig
+
+from .backbones import (
+    is_language_module,
+    is_projector_parameter,
+    model_class_for,
+    projector_modules_for,
+    resolve_backbone,
 )
 from .config import (
     BACKBONE,
-    SR,
     FREEZE_MULTI_MODAL_PROJECTOR,
     LORA_PLACEMENT,
     MAX_SECONDS,
+    SR,
     TIMESTAMP_STEP,
     TRAIN_MULTI_MODAL_PROJECTOR,
 )
+from .timestamps import make_timestamp_tokens
+
 
 def configure_multi_modal_projector_training(model):
-    """
-    Configure multimodal projector training with PEFT.
-
-    Important PEFT detail:
-    when the projector is included in modules_to_save, PEFT can keep an
-    unused copy under names containing `.original_module.` and an active trainable
-    copy under names containing `.modules_to_save.`. The original copy must remain
-    frozen; otherwise DDP may report it as unused, even though the active saved
-    module is being trained.
-    """
+    """Train only the active copy of each selected projector."""
+    train_projectors = TRAIN_MULTI_MODAL_PROJECTOR and not FREEZE_MULTI_MODAL_PROJECTOR
     projector_modules = projector_modules_for(model)
     projector_total = 0
     projector_trainable = 0
@@ -41,14 +39,8 @@ def configure_multi_modal_projector_training(model):
 
         projector_total += param.numel()
 
-        if FREEZE_MULTI_MODAL_PROJECTOR or not TRAIN_MULTI_MODAL_PROJECTOR:
-            param.requires_grad = False
-        else:
-            # Freeze PEFT's unused original copy to avoid DDP unused-parameter errors.
-            if ".original_module." in name:
-                param.requires_grad = False
-            else:
-                param.requires_grad = True
+        # PEFT keeps an unused original copy that DDP expects to be frozen.
+        param.requires_grad = train_projectors and ".original_module." not in name
 
         if param.requires_grad:
             projector_trainable += param.numel()
@@ -74,6 +66,7 @@ def configure_multi_modal_projector_training(model):
 
     return model
 
+
 LANGUAGE_MODEL_LORA_MODULES = {
     "q_proj",
     "k_proj",
@@ -90,6 +83,7 @@ AUDIO_ENCODER_LORA_MODULES = {
     "v_proj",
     "out_proj",
 }
+
 
 def resolve_lora_target_modules(model, placement):
     """
@@ -158,6 +152,7 @@ def resolve_lora_target_modules(model, placement):
         print(f"LoRA target module: {name}")
 
     return selected_targets
+
 
 def load_model_and_processor(model_id, use_4bit=True, bf16=True):
     backbone = resolve_backbone(BACKBONE, model_id)
@@ -238,6 +233,7 @@ def load_model_and_processor(model_id, use_4bit=True, bf16=True):
         else:
             # PEFT 0.17 accepts this option but cannot wrap an untied Linear head.
             from importlib.metadata import version
+
             from packaging.version import Version
 
             if Version(version("peft")) < Version("0.18.0"):

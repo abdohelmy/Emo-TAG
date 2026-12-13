@@ -1,34 +1,24 @@
-# #         intermediate_jsonl.open("w", encoding="utf-8") as f_out,
-# #         pass1_skipped_jsonl.open("w", encoding="utf-8") as f_skip,
-#         intermediate_jsonl.open("w", encoding="utf-8") as f_out,
-#         pass1_skipped_jsonl.open("w", encoding="utf-8") as f_skip,
-from pathlib import Path
+"""Extract speech from MAFW and DFEW videos for transcription and tone annotation."""
+
 import json
 import re
 import subprocess
-import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import soundfile as sf
-import torch
 import parselmouth
+import torch
 
-
-# This script is Pass 1 only:
-#   video/audio extraction + VAD + Whisper + acoustic features
-# It writes the intermediate JSONL for later processing.
-# No Flamingo/Qwen/text LLM is loaded here.
-#
-# Cleaned version for DFEW/MAFW without golden utterances:
-# - keeps the original wide-Whisper / wide-VAD / full-audio selection logic
-# - does NOT include MELD-style gold-utterance chunk matching, insertion
-#   rejection, text-guided boundary trimming, text-guided verification,
-#   or WhisperX gold-text refinement
-# - adds conservative VAD gap merging for silence/breath-like gaps before
-#   building speech-only audit/rebuild chunks; the default main audio policy
-#   remains unchanged
-
+from emote.alignment import load_silero_from_hub, load_whisper_asr
+from emote.alignment import load_silero_vad as load_installed_silero
+from emote.preprocessing import (
+    load_wav_mono,
+    make_safe_id,
+    merge_intervals,
+    safe_float,
+    write_wav,
+)
 
 # Emotion label normalization
 
@@ -50,12 +40,6 @@ EMOTION_NORMALIZATION_MAP = {
     "neutrality": "neutral",
 }
 
-def make_safe_id(x: str) -> str:
-    x = str(x)
-    x = Path(x).stem
-    x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
-    return x
-
 
 def safe_get(row, possible_keys, default=None):
     for key in possible_keys:
@@ -64,26 +48,8 @@ def safe_get(row, possible_keys, default=None):
     return default
 
 
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
-
-
 def normalize_text(text: str) -> str:
-    """
-    Unicode-aware normalization.
-
-    The old version kept only [a-z0-9], which erased valid non-English
-    Whisper transcripts and made them look empty. This keeps letters and
-    numbers from any language.
-    """
+    """Retain Unicode letters and numbers in multilingual transcripts."""
     text = str(text or "").lower()
     text = re.sub(r"[^\w\s']", " ", text, flags=re.UNICODE)
     text = re.sub(r"_+", " ", text)
@@ -149,18 +115,6 @@ def extract_audio(video_path: Path, wav_path: Path, sr: int = 16000, overwrite: 
         return False
 
 
-def load_wav_mono(wav_path: Path):
-    y, sr = sf.read(wav_path, dtype="float32")
-    if y.ndim > 1:
-        y = y.mean(axis=1)
-    return y, sr
-
-
-def write_wav(wav_path: Path, y: np.ndarray, sr: int):
-    wav_path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(wav_path, y.astype(np.float32), sr)
-
-
 def rms_db(y: np.ndarray, eps: float = 1e-8) -> float:
     if y is None or len(y) == 0:
         return -100.0
@@ -173,27 +127,6 @@ def peak_db(y: np.ndarray, eps: float = 1e-8) -> float:
         return -100.0
     peak = np.max(np.abs(y))
     return float(20 * np.log10(peak + eps))
-
-
-def merge_intervals(intervals, gap_sec=0.10):
-    if len(intervals) == 0:
-        return []
-
-    intervals = sorted(intervals, key=lambda x: x["start"])
-    merged = [dict(intervals[0])]
-
-    for seg in intervals[1:]:
-        prev = merged[-1]
-        if seg["start"] - prev["end"] <= gap_sec:
-            prev["end"] = max(prev["end"], seg["end"])
-            prev.setdefault("merged_from", []).append({
-                "start": seg["start"],
-                "end": seg["end"],
-            })
-        else:
-            merged.append(dict(seg))
-
-    return merged
 
 
 def extract_gap_energy_features(
@@ -347,17 +280,9 @@ def merge_vad_intervals_across_silence_breath_gaps(
     max_breath_frame_std_db: float = 8.0,
     max_breath_frame_range_db: float = 20.0,
 ):
-    """
-    Merge adjacent VAD intervals when the gap between them is safe to keep.
+    """Merge small VAD gaps directly.
 
-    Two merge cases:
-    1. Very small VAD fragmentation gaps are merged directly, matching the old
-       merge_intervals(..., gap_sec=...) behavior.
-    2. Larger gaps are merged only if they are classified as silence or
-       breath/quiet-pause using low-level energy features.
-
-    This affects chunk rebuilding/audit audio only. It does not use gold text,
-    Whisper text, or laughter detection.
+    For longer pauses, check for silence or quiet breaths before joining chunks.
     """
     if not speech_timestamps_sec:
         return [], {
@@ -651,43 +576,11 @@ def should_keep_audio(
 
 
 def load_silero_vad(use_onnx: bool = False):
-    """
-    Load Silero VAD.
-
-    Preferred path: installed `silero-vad` package:
-        pip install silero-vad
-
-    Fallback path: Torch Hub, matching the original script behavior.
-
-    This does not change the downstream VAD logic: the function still returns
-    exactly: model, get_speech_timestamps, read_audio.
-    """
+    """Load Silero from the installed package, with Torch Hub as a fallback."""
     try:
-        from silero_vad import (
-            load_silero_vad as _load_silero_vad,
-            read_audio,
-            get_speech_timestamps,
-        )
-
-        model = _load_silero_vad(onnx=use_onnx)
-        return model, get_speech_timestamps, read_audio
-
+        return load_installed_silero(use_onnx=use_onnx)
     except ImportError:
-        model, utils = torch.hub.load(
-            repo_or_dir="snakers4/silero-vad",
-            model="silero_vad",
-            trust_repo=True,
-        )
-
-        (
-            get_speech_timestamps,
-            save_audio,
-            read_audio,
-            VADIterator,
-            collect_chunks,
-        ) = utils
-
-        return model, get_speech_timestamps, read_audio
+        return load_silero_from_hub()
 
 
 def get_speech_timestamps_silero(
@@ -905,26 +798,12 @@ def build_speech_only_rebuild(
     }
 
 
-def load_whisper_asr(model_name: str = "large-v3", device: str | None = None):
-    import whisper
-
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    return whisper.load_model(model_name, device=device)
-
-
 def transcribe_audio_whisper(
     wav_path: Path,
     whisper_model,
     language: str | None = None,
 ):
-    """
-    Transcribe with Whisper.
-
-    If language=None, Whisper auto-detects the spoken language.
-    This is important for DFEW/MAFW because the speech is not always English.
-    """
+    """Transcribe a clip, letting Whisper detect the language when none is specified."""
     if whisper_model is None:
         return "", {}
 
@@ -1470,7 +1349,6 @@ def build_dfew_mafw_intermediate_pass(
     else:
         whisper_model = None
 
-
     n = len(df) if max_samples is None else min(max_samples, len(df))
 
     written_count = 0
@@ -1911,7 +1789,6 @@ def build_dfew_mafw_intermediate_pass(
                 acoustic_features = {}
                 acoustic_summary = "acoustic features unavailable"
 
-
             intermediate_record = {
                 "id": sample_id,
                 "dataset": dataset_name,
@@ -1998,13 +1875,10 @@ def build_dfew_mafw_intermediate_pass(
 
 if __name__ == "__main__":
     build_dfew_mafw_intermediate_pass(
-        # dataset_name="MAFW", #DFEW
-        # annotation_csv=Path("./MAFW/train.txt"),
-        # video_root=Path("./MAFW"),
-        # output_root=Path("./MAFW_GOLD"),
+        # For MAFW, use the split's text manifest and the MAFW video root.
         dataset_name="DFEW",
-        annotation_csv=Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/DFEW/train_set_1.csv"),
-        video_root=Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/DFEW"),
+        annotation_csv=Path("DFEW/train_set_1.csv"),
+        video_root=Path("DFEW"),
         output_root=Path("./DFEW_GOLDtesting"),
 
         split="train",
@@ -2039,7 +1913,6 @@ if __name__ == "__main__":
         speech_only_silence_between_segments_sec=0.08,
 
         # Gap merging for speech-only audit/rebuild chunks.
-        # Main wide-Whisper crop logic is unchanged.
         enable_silence_breath_gap_merge=True,
         gap_merge_max_silence_breath_gap_sec=0.60,
         gap_merge_silence_rms_db=-45.0,

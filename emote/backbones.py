@@ -1,7 +1,7 @@
 """Backbone selection and architecture-specific audio training details."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

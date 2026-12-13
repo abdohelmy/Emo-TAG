@@ -1,101 +1,43 @@
-#         pending_jsonl.open("w", encoding="utf-8") as f,
-#         skipped_jsonl.open("w", encoding="utf-8") as fskip,
-#         debug_jsonl.open("w", encoding="utf-8") as fdebug,
-from pathlib import Path
-from collections import defaultdict
+"""Clean MELD utterances and write the records consumed by annotate_meld_tone.py."""
+
 import json
 import re
 import subprocess
-import math
-import difflib
-import tempfile
+from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import soundfile as sf
 import torch
-import parselmouth
 
-# Generic helpers
-
-def make_safe_id(x: str) -> str:
-    x = str(x)
-    x = Path(x).stem
-    x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
-    return x
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
-
-
-def amp_to_db(x, eps: float = 1e-10):
-    return 20.0 * np.log10(max(float(x), eps))
-
-
-def is_bad_emotion_label(label: str) -> bool:
-    if label is None:
-        return True
-
-    x = str(label).strip().lower()
-    bad = {
-        "",
-        "xxx",
-        "unknown",
-        "unk",
-        "oth",
-        "other",
-        "undefined",
-        "und",
-        "nan",
-        "none",
-    }
-    return x in bad
+from emote.alignment import (
+    best_substring_similarity,
+    extract_interval_acoustic_features,
+    extract_word_intervals_from_alignment,
+    get_speech_timestamps_silero,
+    load_silero_vad,
+    load_whisper_asr,
+    load_whisperx_models,
+    normalize_text,
+    sequence_similarity,
+    token_edit_operation_counts,
+    tokenize_text,
+)
+from emote.preprocessing import (
+    apply_asymmetric_padding_to_interval,
+    find_vad_gaps_inside_span,
+    is_bad_emotion_label,
+    load_wav_mono,
+    make_safe_id,
+    merge_intervals,
+    safe_float,
+    write_temp_wav,
+    write_wav,
+)
 
 
 def normalize_name(x: str) -> str:
     return re.sub(r"\s+", " ", str(x).strip())
-
-
-def normalize_text(text: str) -> str:
-    text = str(text).lower()
-    text = re.sub(r"[^a-z0-9\s']", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
-
-
-def tokenize_text(text: str):
-    text = normalize_text(text)
-    return [] if not text else text.split()
-
-
-def merge_intervals(intervals, gap_sec=0.10):
-    if len(intervals) == 0:
-        return []
-
-    intervals = sorted(intervals, key=lambda x: x["start"])
-    merged = [dict(intervals[0])]
-
-    for seg in intervals[1:]:
-        prev = merged[-1]
-        if seg["start"] - prev["end"] <= gap_sec:
-            prev["end"] = max(prev["end"], seg["end"])
-            prev.setdefault("merged_from", []).append({
-                "start": seg["start"],
-                "end": seg["end"],
-            })
-        else:
-            merged.append(dict(seg))
-
-    return merged
 
 
 def get_span_from_intervals(intervals):
@@ -136,165 +78,6 @@ def token_overlap_stats(chunk_text: str, target_text: str):
         "precision": round(precision, 4),
         "recall": round(recall, 4),
         "f1": round(f1, 4),
-    }
-
-
-def sequence_similarity(a: str, b: str):
-    a = normalize_text(a)
-    b = normalize_text(b)
-    if not a or not b:
-        return 0.0
-    return round(difflib.SequenceMatcher(None, a, b).ratio(), 4)
-
-
-def best_substring_similarity(chunk_text: str, target_text: str, max_window_extra_tokens: int = 3):
-    chunk_tokens = tokenize_text(chunk_text)
-    target_tokens = tokenize_text(target_text)
-
-    if len(chunk_tokens) == 0 or len(target_tokens) == 0:
-        return {
-            "best_similarity": 0.0,
-            "best_substring": "",
-        }
-
-    chunk_len = len(chunk_tokens)
-    min_len = max(1, chunk_len - max_window_extra_tokens)
-    max_len = min(len(target_tokens), chunk_len + max_window_extra_tokens)
-
-    best_sim = 0.0
-    best_sub = ""
-
-    for L in range(min_len, max_len + 1):
-        for i in range(0, len(target_tokens) - L + 1):
-            sub = " ".join(target_tokens[i:i + L])
-            sim = sequence_similarity(" ".join(chunk_tokens), sub)
-            if sim > best_sim:
-                best_sim = sim
-                best_sub = sub
-
-    return {
-        "best_similarity": round(best_sim, 4),
-        "best_substring": best_sub,
-    }
-
-
-def token_edit_distance(a_tokens, b_tokens):
-    """
-    Levenshtein edit distance over token lists.
-
-    This returns only the total edit distance. For full-utterance acceptance,
-    use token_edit_operation_counts(...) below so insertions can be rejected
-    while still allowing one or two substitutions/deletions.
-    """
-    n = len(a_tokens)
-    m = len(b_tokens)
-
-    dp = [[0] * (m + 1) for _ in range(n + 1)]
-
-    for i in range(n + 1):
-        dp[i][0] = i
-    for j in range(m + 1):
-        dp[0][j] = j
-
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            cost = 0 if a_tokens[i - 1] == b_tokens[j - 1] else 1
-            dp[i][j] = min(
-                dp[i - 1][j] + 1,
-                dp[i][j - 1] + 1,
-                dp[i - 1][j - 1] + cost,
-            )
-
-    return dp[n][m]
-
-
-def token_edit_operation_counts(target_tokens, asr_tokens):
-    """
-    Compute token-level edit operation counts from target -> ASR.
-
-    Operation meanings:
-    - insertion: ASR has an extra token that is not needed to transform
-      the gold target into the ASR transcript. For the full-utterance shortcut,
-      insertion must be zero because inserted words can indicate extra speech.
-    - deletion: ASR missed a token from the gold target.
-    - substitution: ASR misheard one target token as another token.
-
-    This catches cases that simple set-based extra_tokens misses, such as:
-        target:  "I want coffee"
-        ASR:     "I I want coffee"
-    The second "I" is an insertion even though "I" exists in the target set.
-    """
-    n = len(target_tokens)
-    m = len(asr_tokens)
-
-    # Each cell stores a tuple:
-    # (total_cost, substitutions, deletions, insertions)
-    dp = [[None] * (m + 1) for _ in range(n + 1)]
-    dp[0][0] = (0, 0, 0, 0)
-
-    for i in range(1, n + 1):
-        cost, sub, dele, ins = dp[i - 1][0]
-        dp[i][0] = (cost + 1, sub, dele + 1, ins)
-
-    for j in range(1, m + 1):
-        cost, sub, dele, ins = dp[0][j - 1]
-        dp[0][j] = (cost + 1, sub, dele, ins + 1)
-
-    def better(candidate, current):
-        if current is None:
-            return candidate
-
-        # Primary: lower total edit distance.
-        if candidate[0] != current[0]:
-            return candidate if candidate[0] < current[0] else current
-
-        # Tie-breaker for this task:
-        # prefer alignments with fewer insertions, because insertions are
-        # the dangerous operation for full-utterance acceptance.
-        if candidate[3] != current[3]:
-            return candidate if candidate[3] < current[3] else current
-
-        # Then prefer fewer substitutions, then fewer deletions.
-        if candidate[1] != current[1]:
-            return candidate if candidate[1] < current[1] else current
-        if candidate[2] != current[2]:
-            return candidate if candidate[2] < current[2] else current
-
-        return current
-
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            best = None
-
-            # Match or substitution.
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i - 1][j - 1]
-            if target_tokens[i - 1] == asr_tokens[j - 1]:
-                cand = (prev_cost, prev_sub, prev_del, prev_ins)
-            else:
-                cand = (prev_cost + 1, prev_sub + 1, prev_del, prev_ins)
-            best = better(cand, best)
-
-            # Deletion: ASR missed a target token.
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i - 1][j]
-            cand = (prev_cost + 1, prev_sub, prev_del + 1, prev_ins)
-            best = better(cand, best)
-
-            # Insertion: ASR added an extra token.
-            prev_cost, prev_sub, prev_del, prev_ins = dp[i][j - 1]
-            cand = (prev_cost + 1, prev_sub, prev_del, prev_ins + 1)
-            best = better(cand, best)
-
-            dp[i][j] = best
-
-    total, substitutions, deletions, insertions = dp[n][m]
-    non_insertion_edits = substitutions + deletions
-
-    return {
-        "edit_distance": int(total),
-        "substitutions": int(substitutions),
-        "deletions": int(deletions),
-        "insertions": int(insertions),
-        "non_insertion_edits": int(non_insertion_edits),
     }
 
 
@@ -591,80 +374,6 @@ def extract_audio_to_wav(
         return False
 
 
-def load_wav_mono(wav_path: Path):
-    y, sr = sf.read(wav_path, dtype="float32")
-    if y.ndim > 1:
-        y = y.mean(axis=1)
-    return y, sr
-
-
-def write_wav(wav_path: Path, y: np.ndarray, sr: int):
-    wav_path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(wav_path, y.astype(np.float32), sr)
-
-
-def write_temp_wav(y: np.ndarray, sr: int):
-    tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-    tmp_path = Path(tmp.name)
-    tmp.close()
-    write_wav(tmp_path, y, sr)
-    return tmp_path
-
-
-# Silero VAD
-
-def load_silero_vad(use_onnx: bool = False):
-    """
-    Load Silero VAD from the installed `silero-vad` package instead of
-    `torch.hub.load(...)`.
-
-    Install:
-        pip install silero-vad
-
-    This avoids Torch Hub cache/version surprises while keeping the same
-    downstream return format used by the rest of the pipeline:
-        model, get_speech_timestamps, read_audio
-    """
-    from silero_vad import (
-        load_silero_vad as _load_silero_vad,
-        read_audio,
-        get_speech_timestamps,
-    )
-
-    model = _load_silero_vad(onnx=use_onnx)
-    return model, get_speech_timestamps, read_audio
-
-
-def get_speech_timestamps_silero(
-    wav_path: Path,
-    model,
-    get_speech_timestamps,
-    read_audio,
-    sr: int = 16000,
-    threshold: float = 0.35,
-    min_speech_duration_ms: int = 120,
-    speech_pad_ms: int = 60,
-):
-    wav = read_audio(str(wav_path), sampling_rate=sr)
-
-    speech_timestamps = get_speech_timestamps(
-        wav,
-        model,
-        sampling_rate=sr,
-        threshold=threshold,
-        min_speech_duration_ms=min_speech_duration_ms,
-        speech_pad_ms=speech_pad_ms,
-    )
-
-    return [
-        {
-            "start": round(seg["start"] / sr, 3),
-            "end": round(seg["end"] / sr, 3),
-        }
-        for seg in speech_timestamps
-    ]
-
-
 # rVADfast VAD
 
 def load_rvadfast_vad():
@@ -895,19 +604,6 @@ def get_speech_timestamps_vad_backend(
 
 # Whisper / WhisperX
 
-def load_whisper_asr(
-    model_name: str = "large-v3",
-    device: str | None = None,
-):
-    import whisper
-
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    model = whisper.load_model(model_name, device=device)
-    return model
-
-
 def transcribe_audio_whisper(
     wav_path: Path,
     whisper_model,
@@ -954,28 +650,6 @@ def transcribe_chunk_array_with_whisper(
             tmp_path.unlink()
 
 
-def load_whisperx_models(
-    asr_model_name: str = "large-v3",
-    device: str | None = None,
-    compute_type: str | None = None,
-):
-    import whisperx
-
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    if compute_type is None:
-        compute_type = "float16" if device == "cuda" else "int8"
-
-    asr_model = whisperx.load_model(
-        asr_model_name,
-        device=device,
-        compute_type=compute_type,
-    )
-
-    return whisperx, asr_model, device
-
-
 def align_known_utterance_text_with_whisperx(
     wav_path: Path,
     utterance_text: str,
@@ -992,7 +666,7 @@ def align_known_utterance_text_with_whisperx(
     audio = whisperx_module.load_audio(str(wav_path))
 
     try:
-        asr_result = asr_model.transcribe(audio, batch_size=1, language="en")
+        asr_model.transcribe(audio, batch_size=1, language="en")
     except Exception as e:
         print(f"[WARN] WhisperX ASR failed: {e}")
         return None
@@ -1021,65 +695,7 @@ def align_known_utterance_text_with_whisperx(
     return aligned
 
 
-def extract_word_intervals_from_alignment(aligned_result):
-    if aligned_result is None:
-        return []
-
-    segments = aligned_result.get("segments", [])
-    word_intervals = []
-
-    for seg in segments:
-        for w in seg.get("words", []):
-            start = w.get("start")
-            end = w.get("end")
-            word = str(w.get("word", "")).strip()
-
-            if start is None or end is None:
-                continue
-            if end <= start:
-                continue
-
-            word_intervals.append({
-                "word": word,
-                "start": round(float(start), 3),
-                "end": round(float(end), 3),
-            })
-
-    return word_intervals
-
-
 # Chunk selection
-
-def apply_asymmetric_padding_to_interval(
-    start_sec: float,
-    end_sec: float,
-    audio_duration: float,
-    left_pad_sec: float = 0.06,
-    right_pad_sec: float = 0.02,
-):
-    """
-    Add more padding before the selected speech chunk than after it.
-
-    Motivation:
-    - keep word onsets and emotional lead-in breaths
-    - avoid keeping long laughter/noise tails caused by VAD right padding
-    """
-    start_sec = safe_float(start_sec, 0.0)
-    end_sec = safe_float(end_sec, 0.0)
-    audio_duration = max(0.0, safe_float(audio_duration, 0.0))
-
-    start = max(0.0, start_sec - left_pad_sec)
-    end = min(audio_duration, end_sec + right_pad_sec)
-
-    if end <= start:
-        return None
-
-    return {
-        "start": round(start, 3),
-        "end": round(end, 3),
-        "left_pad_sec": round(left_pad_sec, 3),
-        "right_pad_sec": round(right_pad_sec, 3),
-    }
 
 
 def score_audio_interval_against_target(
@@ -1461,6 +1077,7 @@ def maybe_trim_chunk_boundaries_with_whisper(
 
     return round(best["start"], 3), round(best["end"], 3), debug
 
+
 def select_target_chunks(
     y_full: np.ndarray,
     sr: int,
@@ -1692,112 +1309,6 @@ def select_target_chunks(
 
 # Pause/laughter acoustic classification
 
-def extract_interval_acoustic_features(
-    y_full: np.ndarray,
-    sr: int,
-    start_sec: float,
-    end_sec: float,
-    frame_sec: float = 0.05,
-    hop_sec: float = 0.025,
-):
-    start_sec = max(0.0, safe_float(start_sec, 0.0))
-    end_sec = max(0.0, safe_float(end_sec, 0.0))
-
-    s = max(0, int(round(start_sec * sr)))
-    e = min(len(y_full), int(round(end_sec * sr)))
-
-    if e <= s:
-        return {
-            "duration": 0.0,
-            "rms_db": -120.0,
-            "peak_db": -120.0,
-            "zcr": 0.0,
-            "frame_rms_mean_db": -120.0,
-            "frame_rms_std_db": 0.0,
-            "frame_rms_range_db": 0.0,
-            "voiced_ratio": 0.0,
-            "pitch_mean_hz": 0.0,
-            "pitch_std_hz": 0.0,
-            "energy_valid": False,
-        }
-
-    y = y_full[s:e].astype(np.float32)
-    duration = len(y) / sr
-
-    rms = float(np.sqrt(np.mean(np.square(y)) + 1e-12))
-    peak = float(np.max(np.abs(y)) + 1e-12)
-
-    rms_db = amp_to_db(rms)
-    peak_db = amp_to_db(peak)
-
-    if len(y) > 1:
-        zcr = float(np.mean(np.abs(np.diff(np.signbit(y).astype(np.int32)))))
-    else:
-        zcr = 0.0
-
-    frame_len = max(1, int(round(frame_sec * sr)))
-    hop_len = max(1, int(round(hop_sec * sr)))
-
-    frame_rms_db_values = []
-    for start in range(0, max(1, len(y) - frame_len + 1), hop_len):
-        frame = y[start:start + frame_len]
-        if len(frame) == 0:
-            continue
-        frms = float(np.sqrt(np.mean(np.square(frame)) + 1e-12))
-        frame_rms_db_values.append(amp_to_db(frms))
-
-    if len(frame_rms_db_values) > 0:
-        frame_rms_db_values = np.array(frame_rms_db_values, dtype=np.float32)
-        frame_rms_mean_db = float(np.mean(frame_rms_db_values))
-        frame_rms_std_db = float(np.std(frame_rms_db_values))
-        frame_rms_range_db = float(np.max(frame_rms_db_values) - np.min(frame_rms_db_values))
-    else:
-        frame_rms_mean_db = rms_db
-        frame_rms_std_db = 0.0
-        frame_rms_range_db = 0.0
-
-    voiced_ratio = 0.0
-    pitch_mean_hz = 0.0
-    pitch_std_hz = 0.0
-
-    tmp_path = None
-    try:
-        tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-        tmp_path = Path(tmp.name)
-        tmp.close()
-
-        sf.write(tmp_path, y, sr)
-        snd = parselmouth.Sound(str(tmp_path))
-        pitch = snd.to_pitch(pitch_floor=75.0, pitch_ceiling=500.0)
-        pitch_values = pitch.selected_array["frequency"]
-
-        if len(pitch_values) > 0:
-            voiced = pitch_values[pitch_values > 0]
-            voiced_ratio = float(len(voiced) / max(1, len(pitch_values)))
-            if len(voiced) > 0:
-                pitch_mean_hz = float(np.mean(voiced))
-                pitch_std_hz = float(np.std(voiced))
-
-    except Exception:
-        pass
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
-
-    return {
-        "duration": round(duration, 3),
-        "rms_db": round(float(rms_db), 3),
-        "peak_db": round(float(peak_db), 3),
-        "zcr": round(float(zcr), 5),
-        "frame_rms_mean_db": round(float(frame_rms_mean_db), 3),
-        "frame_rms_std_db": round(float(frame_rms_std_db), 3),
-        "frame_rms_range_db": round(float(frame_rms_range_db), 3),
-        "voiced_ratio": round(float(voiced_ratio), 4),
-        "pitch_mean_hz": round(float(pitch_mean_hz), 3),
-        "pitch_std_hz": round(float(pitch_std_hz), 3),
-        "energy_valid": True,
-    }
-
 
 def classify_pause_or_laughter_acoustically(
     y_full: np.ndarray,
@@ -1875,41 +1386,6 @@ def classify_pause_or_laughter_acoustically(
         "reason": reason,
         "features": feats,
     }
-
-
-def find_vad_gaps_inside_span(
-    speech_timestamps,
-    span_start: float,
-    span_end: float,
-    min_gap_sec: float = 0.08,
-):
-    speech = []
-    for seg in speech_timestamps:
-        s = max(span_start, safe_float(seg["start"], 0.0))
-        e = min(span_end, safe_float(seg["end"], 0.0))
-        if e > s:
-            speech.append({"start": s, "end": e})
-
-    speech = merge_intervals(speech, gap_sec=0.01)
-
-    gaps = []
-    cursor = span_start
-
-    for seg in speech:
-        if seg["start"] - cursor >= min_gap_sec:
-            gaps.append({
-                "start": round(cursor, 3),
-                "end": round(seg["start"], 3),
-            })
-        cursor = max(cursor, seg["end"])
-
-    if span_end - cursor >= min_gap_sec:
-        gaps.append({
-            "start": round(cursor, 3),
-            "end": round(span_end, 3),
-        })
-
-    return gaps
 
 
 def has_suspicious_middle_laughter_or_activity(
@@ -2550,21 +2026,7 @@ def refine_rebuilt_audio_with_alignment(
     input_cleaning_mode: str | None = None,
     input_span_start_original_audio: float | None = None,
 ):
-    """
-    Contiguous WhisperX boundary refinement.
-
-    The older version force-aligned the utterance, padded every word, then
-    rebuilt the final audio from many word-level chunks. That often created
-    choppy/broken speech because natural gaps, breaths, and coarticulation were
-    removed and artificial silence was inserted between words.
-
-    This version uses WhisperX only to estimate the outer utterance boundaries:
-        first aligned word start -> last aligned word end
-    Then it crops ONE continuous span from the already-cleaned audio.
-
-    This preserves natural pauses/prosody and only trims leading/trailing
-    contamination. It intentionally does not remove middle cross-talk.
-    """
+    """Trim to the outer WhisperX word boundaries, preserving pauses inside the utterance."""
     y_rebuilt, rebuilt_sr = load_wav_mono(rebuilt_wav_path)
     if rebuilt_sr != sr:
         raise ValueError(f"Expected {sr} Hz but got {rebuilt_sr}")
@@ -2782,13 +2244,7 @@ def build_meld_final_audio_files(
 
     overwrite_audio: bool = False,
 ):
-    """
-    Script 1: create the final audio files and a pending JSONL for tone annotation.
-
-    This keeps the audio-cleaning logic from the original script, but stops before
-    Flamingo/Qwen tone generation. The output JSONL is the handoff file consumed
-    by `meld_02_tone_annotation.py`.
-    """
+    """Write cleaned clips and the input manifest for annotate_meld_tone.py."""
     output_utt_audio_dir = output_root / "utterance_audio"
     output_clean_dir = output_root / "hybrid_cleaned_speech"
     output_refined_dir = output_root / "aligned_refined_speech"
@@ -3458,7 +2914,6 @@ def build_meld_final_audio_files(
                 "speech_end_original_audio": speech_end_original_audio,
                 "aligned_word_spans_rebuilt_audio": aligned_word_spans_rebuilt_audio,
                 "refined_source_intervals_original_audio": final_source_intervals,
-                "whisperx_refinement_applied": bool(whisperx_refinement_applied),
                 "whisperx_refinement_debug": refined,
                 "reiteration_refinement_mode": refined.get("reiteration_refinement_mode") if refined else None,
                 "contiguous_crop_start_rebuilt_audio": refined.get("contiguous_crop_start_rebuilt_audio") if refined else None,
@@ -3507,7 +2962,6 @@ def build_meld_final_audio_files(
 
 
 if __name__ == "__main__":
-    import torch
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     build_meld_final_audio_files(

@@ -1,13 +1,14 @@
-"""Evaluation for audio emotion training."""
+"""Generate predictions, aggregate evaluation metrics, and save the best adapter."""
 
 import json
-import re
 import random
-from pathlib import Path
+import re
 from collections import defaultdict
+from pathlib import Path
+
 import torch
 from transformers import TrainerCallback
-from .tracking import wandb_enabled
+
 from .annotations import (
     emotion_f1_averages_from_class_counts,
     eval_metadata_without_audio,
@@ -19,7 +20,6 @@ from .annotations import (
     scaled_max_new_tokens_for_target,
 )
 from .config import (
-    REPORT_TO,
     BEST_CHECKPOINT_DIR,
     BEST_CHECKPOINT_METRIC,
     BEST_CHECKPOINT_MIN_DELTA,
@@ -28,6 +28,7 @@ from .config import (
     EMPTY_CACHE_DURING_EVAL,
     EVAL_FRAME_STEP,
     MAX_SECONDS,
+    REPORT_TO,
     SAVE_BEST_CHECKPOINT,
     SPAN_EVAL_TOLERANCES,
     TARGET_MODE,
@@ -45,6 +46,8 @@ from .distributed import (
     get_model_device,
     unwrap_model_for_generation,
 )
+from .tracking import wandb_enabled
+
 
 def weighted_available_metric(summary, single_key, multi_key):
     """Combine single- and multi-span metrics by their sample counts."""
@@ -66,6 +69,7 @@ def weighted_available_metric(summary, single_key, multi_key):
     if total_weight <= 0:
         return None
     return weighted_sum / total_weight
+
 
 def metric_value_from_summary(summary, metric_name):
     """Return the scalar value used to select the best checkpoint."""
@@ -99,6 +103,7 @@ def metric_value_from_summary(summary, metric_name):
     except Exception:
         return None
 
+
 def aggregate_best_metric(all_summaries, metric_name):
     """Aggregate a chosen metric across eval datasets, weighted by sample count."""
     weighted_sum = 0.0
@@ -117,6 +122,7 @@ def aggregate_best_metric(all_summaries, metric_name):
         return None
 
     return weighted_sum / total_weight
+
 
 def aggregate_single_label_emotion_classification(
     all_summaries,
@@ -237,6 +243,7 @@ def aggregate_single_label_emotion_classification(
         "per_emotion": per_emotion,
     }
 
+
 def is_better_metric(new_value, best_value, mode="max", min_delta=0.0):
     """Return True if new_value improves over best_value."""
     if best_value is None:
@@ -246,6 +253,7 @@ def is_better_metric(new_value, best_value, mode="max", min_delta=0.0):
         return new_value < best_value - min_delta
 
     return new_value > best_value + min_delta
+
 
 def save_best_checkpoint(model, processor, best_dir, metadata):
     """Save the current model/adapter and processor as the best checkpoint."""
@@ -259,6 +267,7 @@ def save_best_checkpoint(model, processor, best_dir, metadata):
     metadata_path = best_dir / "best_checkpoint_metrics.json"
     with metadata_path.open("w", encoding="utf-8") as f:
         json.dump(metadata, f, indent=2, ensure_ascii=False)
+
 
 def load_existing_best_metric(best_dir, metric_name):
     """Allow resumed runs to keep comparing against an existing best checkpoint."""
@@ -285,6 +294,7 @@ def load_existing_best_metric(best_dir, metric_name):
         return None, None
 
     return value, step
+
 
 class EmotionTokenConfidenceProcessor:
     """Record full-vocabulary probabilities for valid emotion tokens after [emotion]."""
@@ -346,6 +356,7 @@ class EmotionTokenConfidenceProcessor:
             self.candidate_probabilities[batch_idx].append(probabilities)
 
         return scores
+
 
 @torch.no_grad()
 def generate_predictions(
@@ -428,6 +439,7 @@ def generate_predictions(
         emotion_confidence_processor.candidate_probabilities,
     )
 
+
 @torch.no_grad()
 def generate_prediction(
     model,
@@ -450,6 +462,7 @@ def generate_prediction(
     if return_emotion_candidate_probabilities:
         return predictions[0], confidence_probabilities[0]
     return predictions[0]
+
 
 class GenerateFromTrainCallback(TrainerCallback):
     def __init__(
@@ -521,17 +534,12 @@ class GenerateFromTrainCallback(TrainerCallback):
         model.train()
         distributed_barrier()
 
+
 class JsonlGenerationEvalCallback(TrainerCallback):
-    """Generation-based JSONL devset evaluation that is safe for DDP/LUMI.
+    """Distribute generation across ranks to avoid timeouts on long evaluations.
 
-    Important design choice:
-    - All ranks participate in evaluation.
-    - Each rank evaluates only indices where i % world_size == rank.
-    - At the end of each dataset, ranks briefly all_gather Python objects.
-    - Only rank 0 writes prediction/summary files and logs W&B metrics.
-
-    This avoids the unsafe pattern where rank 0 spends a long time generating
-    while every other rank sits in a barrier and can hit a process-group timeout.
+    Each rank scores a disjoint set of samples. After the ranks exchange
+    predictions, rank 0 writes the results and logs metrics.
     """
 
     def __init__(
@@ -643,7 +651,6 @@ class JsonlGenerationEvalCallback(TrainerCallback):
             return len(dataset)
         return len(dataset)
         # return min(self.max_samples_per_dataset, len(dataset)) #BANG
-
 
     def _local_eval_records(self, dataset, state, model, n, rank, world_size):
         records = []
@@ -953,7 +960,6 @@ class JsonlGenerationEvalCallback(TrainerCallback):
             records.append(record)
 
         return records
-
 
     def _summarize_records(self, dataset_name, state, records, pred_path):
         """Aggregate generation metrics without mixing emotion-only rows into time metrics."""
@@ -1385,7 +1391,6 @@ class JsonlGenerationEvalCallback(TrainerCallback):
 
         return summary
 
-
     def evaluate_one_dataset(self, dataset, state, model):
         rank = get_distributed_rank()
         world_size = get_distributed_world_size()
@@ -1494,7 +1499,6 @@ class JsonlGenerationEvalCallback(TrainerCallback):
         print(json.dumps(summary, indent=2, ensure_ascii=False))
 
         return summary
-
 
     def run_eval(self, state, model):
         rank = get_distributed_rank()
@@ -1710,11 +1714,6 @@ class JsonlGenerationEvalCallback(TrainerCallback):
                 clear_gpu_cache()
             model.train()
 
-    def _run_eval_all_ranks(self, state, model):
-        # All ranks run eval on their own shard. Do not put nonzero ranks in a
-        # long barrier while rank 0 generates, because that can timeout on LUMI.
-        self.run_eval(state, model)
-
     def on_train_begin(self, args, state, control, model=None, **kwargs):
         if not self.run_initial_eval:
             return
@@ -1722,7 +1721,7 @@ class JsonlGenerationEvalCallback(TrainerCallback):
         if state.is_world_process_zero:
             print("\nRunning initial sharded JSONL devset evaluation before training...")
 
-        self._run_eval_all_ranks(state, model)
+        self.run_eval(state, model)
 
     def on_step_end(self, args, state, control, model=None, **kwargs):
         if state.global_step == 0:
@@ -1731,4 +1730,4 @@ class JsonlGenerationEvalCallback(TrainerCallback):
         if state.global_step % self.every_n_steps != 0:
             return
 
-        self._run_eval_all_ranks(state, model)
+        self.run_eval(state, model)

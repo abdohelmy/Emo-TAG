@@ -1,23 +1,31 @@
+"""Prepare EmoV-DB audio, verify transcripts, and write speech and tone targets."""
 
-from pathlib import Path
+import gc
 import json
 import re
-import math
 import subprocess
-import gc
 from collections import Counter
+from pathlib import Path
 
-import numpy as np
-import soundfile as sf
 import torch
 
-from transformers import AutoProcessor, AutoTokenizer, AutoModelForCausalLM
-
+from emote.preprocessing import (
+    is_bad_emotion_label,
+    load_wav_mono,
+    safe_float,
+)
+from emote.tone import (
+    disabled_acoustic_features,
+    extract_speech_tone_from_flamingo_raw_with_qwen,
+    generate_flamingo_tone,
+    is_wrong_tone_output,
+    load_flamingo_next,
+    load_tone_extractor_llm,
+    strip_tone_prefix,
+)
 
 AUDIO_EXTS = {".wav", ".flac", ".mp3", ".m4a", ".ogg", ".aac"}
 
-
-# Generic helpers
 
 def json_dumps(x):
     return json.dumps(x, ensure_ascii=False)
@@ -29,44 +37,6 @@ def make_safe_id(x: str) -> str:
     x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
     x = re.sub(r"_+", "_", x).strip("_")
     return x
-
-
-def strip_tone_prefix(tone: str) -> str:
-    tone = re.sub(r"^\[tone\]\s*:?", "", str(tone), flags=re.IGNORECASE).strip()
-    tone = re.sub(r"^tone\s*:?", "", tone, flags=re.IGNORECASE).strip()
-    return tone
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
-
-
-def is_bad_emotion_label(label: str) -> bool:
-    if label is None:
-        return True
-
-    x = str(label).strip().lower()
-    bad = {
-        "",
-        "xxx",
-        "unknown",
-        "unk",
-        "oth",
-        "other",
-        "undefined",
-        "und",
-        "nan",
-        "none",
-    }
-    return x in bad
 
 
 def normalize_text(text: str) -> str:
@@ -129,22 +99,10 @@ def compare_qwen_speech_with_whisper(
     min_recall: float = 0.75,
     require_non_empty: bool = True,
 ):
-    """
-    Compare Qwen-extracted speech against Whisper speech.
+    """Check how much of the Whisper transcript the Qwen extraction covers.
 
-    Interpretation:
-    - Qwen speech is the hypothesis because it comes from Flamingo raw text.
-    - Whisper speech is the reference because the user wants the final speech
-      extracted with Whisper.
-    - recall = LCS(qwen_tokens, whisper_tokens) / len(whisper_tokens)
-
-    Low recall means Qwen/Flamingo missed a meaningful part of what Whisper
-    heard. This is useful when the tone description should correspond to the
-    full spoken utterance, not only a partial transcript.
-
-    Precision and F1 are still returned for debugging, but recall is the metric
-    used for pass/fail.
-    """
+    Recall uses the longest common subsequence of words. Precision and F1
+    are recorded for diagnostics."""
     qwen_speech = str(qwen_speech or "").strip()
     whisper_speech = str(whisper_speech or "").strip()
 
@@ -223,27 +181,6 @@ def cleanup_torch_models(*objs):
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         torch.cuda.ipc_collect()
-
-
-# Acoustic features disabled
-
-def disabled_acoustic_features():
-    """
-    Parselmouth/acoustic low-level feature extraction is disabled for now.
-
-    We keep this placeholder so:
-    - the final JSON schema remains stable
-    - debug files still have acoustic_features/acoustic_summary fields
-    - no Parselmouth dependency is required
-    """
-    acoustic_features = {
-        "mode": "disabled",
-        "valid": False,
-        "reason": "parselmouth_disabled",
-        "parts": [],
-    }
-    acoustic_summary = ""
-    return acoustic_features, acoustic_summary
 
 
 # EmoV_DB discovery
@@ -343,15 +280,6 @@ def convert_audio_to_wav(
         return False
 
 
-def load_wav_mono(wav_path: Path):
-    y, sr = sf.read(wav_path, dtype="float32")
-
-    if y.ndim > 1:
-        y = y.mean(axis=1)
-
-    return y, sr
-
-
 def get_audio_stats(wav_path: Path):
     y, sr = load_wav_mono(wav_path)
     duration = len(y) / sr if sr > 0 else 0.0
@@ -363,7 +291,7 @@ def get_audio_stats(wav_path: Path):
     }
 
 
-# Optional Whisper fallback
+# Whisper transcription
 
 def load_whisper_asr(model_name: str = "large-v3", device: str | None = None):
     import whisper
@@ -399,128 +327,6 @@ def transcribe_audio_whisper(
         return "", {}
 
 
-# Flamingo Next Think
-
-def load_flamingo_next(
-    model_id: str = "nvidia/audio-flamingo-next-think-hf",
-    dtype=torch.bfloat16,
-):
-    from transformers import AutoModel, AutoProcessor
-
-    processor = AutoProcessor.from_pretrained(model_id)
-
-    model = AutoModel.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="auto",
-    )
-
-    model.eval()
-    return model, processor
-
-
-def extract_final_answer(text: str) -> str:
-    text = text.strip()
-
-    text = re.sub(
-        r"<think>.*?</think>",
-        "",
-        text,
-        flags=re.DOTALL,
-    ).strip()
-
-    patterns = [
-        r"Final answer\s*:\s*(.*)",
-        r"Final\s*:\s*(.*)",
-        r"Answer\s*:\s*(.*)",
-        r"Output\s*:\s*(.*)",
-    ]
-
-    for p in patterns:
-        m = re.search(p, text, flags=re.IGNORECASE | re.DOTALL)
-        if m:
-            text = m.group(1).strip()
-            break
-
-    return " ".join(text.split())
-
-
-def clean_tone_description(text: str) -> str:
-    text = extract_final_answer(text)
-
-    text = re.sub(r"^\[tone\]\s*:?", "", text, flags=re.IGNORECASE).strip()
-    text = re.sub(r"^tone\s*:?", "", text, flags=re.IGNORECASE).strip()
-
-    text = re.sub(
-        r"from\s*<\|?[\d.]+\|?>s?\s*to\s*<\|?[\d.]+\|?>s?",
-        "",
-        text,
-    )
-    text = re.sub(r"<\|[\d.]+\|>s?", "", text)
-
-    text = text.strip(" .,\n\t")
-
-    if not text:
-        text = "unclear vocal tone"
-
-    return text
-
-
-@torch.inference_mode()
-def generate_flamingo_tone(
-    audio_path: Path,
-    model,
-    processor,
-    max_new_tokens: int = 4096,
-):
-    prompt = (
-        "Reason step by step with timestamps before answering. "
-        "Listen to the speech and extract the spoken words and vocal tone. "
-        "Do not infer the emotion label. "
-        "For the tone be descreptive, mention emotional cues such as pitch, loudness, speaking rate, pauses, tension, laughter, pace, delivery,"
-        "sighing, uncertainty, crying, shouting, whispering, or breathiness if audible. "
-        "Focus on how the words are spoken, not just what is spoken. "
-        "Be descriptive but do not add details not supported by the audio. "
-    )
-
-    conversation = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": prompt},
-                {"type": "audio", "path": str(audio_path)},
-            ],
-        }
-    ]
-
-    batch = processor.apply_chat_template(
-        conversation,
-        tokenize=True,
-        return_dict=True,
-    ).to(model.device)
-
-    if "input_features" in batch:
-        batch["input_features"] = batch["input_features"].to(model.dtype)
-
-    generated = model.generate(
-        **batch,
-        max_new_tokens=max_new_tokens,
-        repetition_penalty=1.2,
-    )
-
-    prompt_len = batch["input_ids"].shape[1]
-    completion = generated[:, prompt_len:]
-
-    output = processor.batch_decode(
-        completion,
-        skip_special_tokens=True,
-        clean_up_tokenization_spaces=False,
-    )[0]
-
-    tone = clean_tone_description(output)
-    return tone, output
-
-
 def extract_quoted_speech(text: str):
     """
     Fallback only for EmoV_DB, because it has no ground-truth utterance text.
@@ -551,192 +357,6 @@ def extract_quoted_speech(text: str):
 
     # Prefer the longest quoted span as a fallback transcript.
     return max(matches, key=len)
-
-
-# Qwen tone extractor
-
-def load_tone_extractor_llm(
-    model_id: str = "Qwen/Qwen3-14B",
-    dtype=torch.bfloat16,
-):
-    tokenizer = AutoTokenizer.from_pretrained(model_id)
-
-    model_llm = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="cuda" if torch.cuda.is_available() else "auto",
-    ).eval()
-
-    return model_llm, tokenizer
-
-
-def _extract_first_json_object(text: str):
-    """
-    Extract the first valid JSON object from a model output.
-    Handles outputs with extra text, markdown fences, or Qwen thinking text.
-    """
-    text = str(text or "").strip()
-
-    text = re.sub(r"^```(?:json)?", "", text.strip(), flags=re.IGNORECASE).strip()
-    text = re.sub(r"```$", "", text.strip()).strip()
-
-    decoder = json.JSONDecoder()
-
-    for i, ch in enumerate(text):
-        if ch != "{":
-            continue
-        try:
-            obj, _ = decoder.raw_decode(text[i:])
-            if isinstance(obj, dict):
-                return obj
-        except json.JSONDecodeError:
-            continue
-
-    return None
-
-
-def _normalize_extracted_field(x) -> str:
-    if x is None:
-        return ""
-    x = str(x).strip()
-    x = re.sub(r"\s+", " ", x)
-    return x.strip()
-
-
-def is_wrong_tone_output(tone: str) -> bool:
-    """
-    True only when the Qwen extractor explicitly outputs wrong tone.
-    This is intentionally strict so normal descriptions containing the words
-    wrong/tone are not skipped accidentally.
-    """
-    x = strip_tone_prefix(str(tone or "")).strip().lower()
-    x = re.sub(r"[\s\.!,;:]+$", "", x).strip()
-    return x == "wrong tone"
-
-
-@torch.inference_mode()
-def extract_speech_tone_from_flamingo_raw_with_qwen(
-    flamingo_raw: str,
-    emotion: str,
-    model,
-    tokenizer,
-    max_new_tokens: int = 256,
-):
-    flamingo_raw = str(flamingo_raw or "").strip()
-    emotion = str(emotion or "").strip()
-
-    if not flamingo_raw:
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "empty_flamingo_raw",
-            "qwen_raw": "",
-        }
-
-    system_prompt = (
-        "You are an affective and emotionally aware extraction model. "
-        "Do not invent missing tone or speech."
-    )
-
-    user_prompt = f"""
-Extract the spoken speech and vocal tone from below.
-
-Return ONLY valid JSON with exactly these keys:
-{{
-  "speech": "...",
-  "tone": "..."
-}}
-
-Rules:
-- Use the full text, including any <think> trace.
-- The speech is the transcript/spoken words if present.
-- The speech is usually scattered in segments between quotation marks; concatenate quoted speech spans without repetition.
-- Focus on the main speaker only, ignore background laughter or other speakers if present.
-- The tone should summarize the vocal/acoustic delivery, not the semantic content.
-- The tone description should be one or two concise sentences, strictly around 10 to 30 words in total.
-- Focus on the emotional and acoustic cues, including pitch, loudness, pace, pauses, tension, laughter, sighing, crying, shouting, whispering, breathiness, hesitation, trembling, or vocal strain, if present.
-- Do not add unnecessary explanation or preamble.
-- Do not add details that are not supported by the text.
-- If the tone is clearly inconsistent with the given emotion, output "wrong tone" as the tone.
-
-Emotion:
-{emotion}
-
-Text:
-{flamingo_raw}
-""".strip()
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
-    ]
-
-    try:
-        text = tokenizer.apply_chat_template(
-            messages,
-            tokenize=False,
-            add_generation_prompt=True,
-            enable_thinking=True,
-        )
-    except TypeError:
-        text = tokenizer.apply_chat_template(
-            messages,
-            tokenize=False,
-            add_generation_prompt=True,
-        )
-
-    model_inputs = tokenizer(
-        [text],
-        return_tensors="pt",
-    )
-
-    model_inputs = {
-        k: v.to(model.device)
-        for k, v in model_inputs.items()
-    }
-
-    generated_ids = model.generate(
-        **model_inputs,
-        max_new_tokens=max_new_tokens,
-        do_sample=True,
-        temperature=0.6,
-        top_p=0.95,
-        top_k=20,
-    )
-
-    completion_ids = [
-        output_ids[len(input_ids):]
-        for input_ids, output_ids in zip(model_inputs["input_ids"], generated_ids)
-    ]
-
-    qwen_raw = tokenizer.batch_decode(
-        completion_ids,
-        skip_special_tokens=True,
-        clean_up_tokenization_spaces=False,
-    )[0].strip()
-
-    obj = _extract_first_json_object(qwen_raw)
-
-    if not isinstance(obj, dict):
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "qwen_output_not_valid_json",
-            "qwen_raw": qwen_raw,
-        }
-
-    speech = _normalize_extracted_field(obj.get("speech", ""))
-    tone = _normalize_extracted_field(obj.get("tone", ""))
-
-    return {
-        "speech": speech,
-        "tone": tone,
-        "ok": True,
-        "reason": "ok",
-        "qwen_raw": qwen_raw,
-    }
 
 
 # Target formatting
@@ -772,7 +392,7 @@ def build_emovdb_audio_timeline(
     sr: int = 16000,
     max_samples: int | None = None,
 
-    # Optional Whisper fallback only. Final tone/speech extraction comes from Qwen over Flamingo raw.
+    # Whisper transcription only. Final tone/speech extraction comes from Qwen over Flamingo raw.
     use_whisper: bool = True,
     whisper_model_name: str = "large-v3",
     whisper_language: str = "en",
@@ -805,26 +425,12 @@ def build_emovdb_audio_timeline(
     min_qwen_whisper_recall: float = 0.75,
     require_non_empty_speech_for_recall_filter: bool = True,
 
-    # Since the user wants final speech from Whisper, this should normally stay True.
     use_whisper_as_final_speech: bool = True,
 ):
-    """
-    EmoV_DB version of the updated IEMOCAP tone pipeline.
+    """Prepare clips and use Whisper as the default transcript for each EmoV-DB target.
 
-    Responsibilities:
-    - discover EmoV_DB audio files
-    - convert audio to mono 16 kHz WAV
-    - optionally run Whisper only as fallback speech
-    - run Flamingo on the final audio using the exact IEMOCAP Flamingo prompt
-    - optionally run Flamingo on source/window audio for audit
-    - offload Whisper/Flamingo before loading Qwen
-    - run Qwen3 with thinking using the exact IEMOCAP Qwen prompt
-    - compare Qwen-extracted speech with Whisper speech using token-level recall
-    - skip low-recall Qwen/Whisper speech samples into a separate JSONL
-    - skip explicit Qwen "wrong tone" samples into a separate JSONL
-    - keep Parselmouth/acoustic tone disabled with stable placeholder fields
-    - write final training JSONL and debug JSONLs
-    """
+    Release the audio models before loading Qwen. Keep rejected tone and
+    low-recall examples in separate files for review."""
     dataset_root = Path(dataset_root)
     output_root = Path(output_root)
 
@@ -1210,8 +816,7 @@ def build_emovdb_audio_timeline(
                 flowrec.write(json.dumps(low_recall_rec, ensure_ascii=False) + "\n")
                 continue
 
-            # EmoV_DB has no gold utterance text. The final speech can now be forced
-            # to Whisper while Qwen/Flamingo speech is used only as a quality check.
+            # EmoV-DB has no reference transcript. Prefer Whisper when available.
             if use_whisper_as_final_speech:
                 final_speech = (
                     whisper_speech

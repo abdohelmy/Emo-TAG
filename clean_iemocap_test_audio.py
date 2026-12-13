@@ -1,33 +1,17 @@
-from pathlib import Path
+"""Build the Session 5 IEMOCAP test split using voice activity detection."""
+
 import argparse
 import json
 import re
 import subprocess
-import math
+from pathlib import Path
 
-import soundfile as sf
-import torch
-
-
-# Generic helpers
-
-def make_safe_id(x: str) -> str:
-    x = str(x)
-    x = Path(x).stem
-    x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
-    return x
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
+from emote.alignment import load_silero_from_hub as load_silero_vad
+from emote.preprocessing import (
+    load_wav_mono,
+    make_safe_id,
+    safe_float,
+)
 
 
 def escape_text_for_target(text: str):
@@ -130,17 +114,7 @@ def parse_iemocap_transcription_file(path: Path):
 
 
 def collect_iemocap_session5_items(iemocap_root: Path):
-    """
-    Collect only Session5, since Session5 is your IEMOCAP test set.
-
-    Expected structure:
-    IEMOCAP_full_release/
-      Session5/
-        dialog/
-          EmoEvaluation/
-          transcriptions/
-          wav/
-    """
+    """Read the held-out Session5 dialogue audio, transcripts, and emotion labels."""
     session_dir = iemocap_root / "Session5"
     session = "Session5"
 
@@ -229,34 +203,7 @@ def cut_wav_segment(
         return False
 
 
-def load_wav_mono(wav_path: Path):
-    y, sr = sf.read(wav_path, dtype="float32")
-
-    if y.ndim > 1:
-        y = y.mean(axis=1)
-
-    return y, sr
-
-
 # Silero VAD
-
-def load_silero_vad():
-    model, utils = torch.hub.load(
-        repo_or_dir="snakers4/silero-vad",
-        model="silero_vad",
-        trust_repo=True,
-    )
-
-    (
-        get_speech_timestamps,
-        save_audio,
-        read_audio,
-        VADIterator,
-        collect_chunks,
-    ) = utils
-
-    return model, get_speech_timestamps, read_audio
-
 
 def get_speech_timestamps_silero(
     wav_path: Path,
@@ -485,22 +432,20 @@ def build_iemocap_session5_test_vad_only_jsonl(
     return output_jsonl, stats
 
 
-# CLI
-
 def parse_args():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
     parser.add_argument(
         "--iemocap_root",
-        type=str,
-        required=False,
+        type=Path,
+        default=Path("IEMOCAP/IEMOCAP_full_release"),
         help="Path to IEMOCAP_full_release.",
     )
 
     parser.add_argument(
         "--output_root",
-        type=str,
-        required=False,
+        type=Path,
+        default=Path("iemocap_test"),
         help="Output directory.",
     )
 
@@ -518,19 +463,4 @@ def parse_args():
 
 
 if __name__ == "__main__":
-    args = parse_args()
-
-    build_iemocap_session5_test_vad_only_jsonl(
-        iemocap_root=Path("./IEMOCAP/IEMOCAP_full_release"),
-        output_root=Path("./iemocap_test"),
-
-        sr=args.sr,
-
-        vad_threshold=args.vad_threshold,
-        min_speech_duration_ms=args.min_speech_duration_ms,
-        speech_pad_ms=args.speech_pad_ms,
-        merge_vad_gap_sec=args.merge_vad_gap_sec,
-
-        overwrite_audio=args.overwrite_audio,
-        max_samples=args.max_samples,
-    )
+    build_iemocap_session5_test_vad_only_jsonl(**vars(parse_args()))

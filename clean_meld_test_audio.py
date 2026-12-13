@@ -1,35 +1,20 @@
-from pathlib import Path
-from collections import defaultdict
+"""Build MELD test records and speech intervals using voice activity detection."""
+
 import argparse
 import json
 import re
 import subprocess
-import math
+from collections import defaultdict
+from pathlib import Path
 
 import pandas as pd
-import soundfile as sf
-import torch
 
-
-# Generic helpers
-
-def make_safe_id(x: str) -> str:
-    x = str(x)
-    x = Path(x).stem
-    x = re.sub(r"[^a-zA-Z0-9_\-]+", "_", x)
-    return x
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
+from emote.alignment import load_silero_from_hub as load_silero_vad
+from emote.preprocessing import (
+    load_wav_mono,
+    make_safe_id,
+    safe_float,
+)
 
 
 def normalize_name(x: str) -> str:
@@ -195,32 +180,7 @@ def extract_audio_to_wav(
         return False
 
 
-def load_wav_mono(wav_path: Path):
-    y, sr = sf.read(wav_path, dtype="float32")
-    if y.ndim > 1:
-        y = y.mean(axis=1)
-    return y, sr
-
-
 # Silero VAD
-
-def load_silero_vad():
-    model, utils = torch.hub.load(
-        repo_or_dir="snakers4/silero-vad",
-        model="silero_vad",
-        trust_repo=True,
-    )
-
-    (
-        get_speech_timestamps,
-        save_audio,
-        read_audio,
-        VADIterator,
-        collect_chunks,
-    ) = utils
-
-    return model, get_speech_timestamps, read_audio
-
 
 def get_speech_timestamps_silero(
     wav_path: Path,
@@ -434,27 +394,25 @@ def build_meld_test_vad_only_jsonl(
     return output_jsonl, stats
 
 
-# CLI
-
 def parse_args():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
     parser.add_argument(
         "--test_csv_path",
-        type=str,
-        required=False,
+        type=Path,
+        default=Path("MELD/MELD.Raw/test_sent_emo.csv"),
         help="Path to MELD test_sent_emo.csv or equivalent test CSV.",
     )
     parser.add_argument(
         "--test_media_root",
-        type=str,
-        required=False,
+        type=Path,
+        default=Path("MELD/MELD.Raw/output_repeated_splits_test"),
         help="Root directory containing test media clips.",
     )
     parser.add_argument(
         "--output_root",
-        type=str,
-        required=False,
+        type=Path,
+        default=Path("meld_test"),
         help="Output directory.",
     )
 
@@ -472,17 +430,4 @@ def parse_args():
 
 
 if __name__ == "__main__":
-    args = parse_args()
-
-    build_meld_test_vad_only_jsonl(
-        test_csv_path=Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/MELD/MELD.Raw/test_sent_emo.csv"),
-        test_media_root=Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/MELD/MELD.Raw/output_repeated_splits_test"),
-        output_root=Path("./meld_test"),
-        sr=args.sr,
-        vad_threshold=args.vad_threshold,
-        min_speech_duration_ms=args.min_speech_duration_ms,
-        speech_pad_ms=args.speech_pad_ms,
-        merge_vad_gap_sec=args.merge_vad_gap_sec,
-        overwrite_audio=args.overwrite_audio,
-        max_samples=args.max_samples,
-    )
+    build_meld_test_vad_only_jsonl(**vars(parse_args()))

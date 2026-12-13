@@ -1,35 +1,25 @@
-from pathlib import Path
+"""Annotate cleaned MELD clips with tone descriptions and timestamps on both timelines."""
+
 import json
-import re
-import math
+from pathlib import Path
 
 import numpy as np
-import torch
 import parselmouth
+import torch
 
-from transformers import AutoTokenizer, AutoModelForCausalLM
-
-
-# Small shared helpers
-
-def strip_tone_prefix(tone: str) -> str:
-    tone = re.sub(r"^\[tone\]\s*:?", "", str(tone), flags=re.IGNORECASE).strip()
-    tone = re.sub(r"^tone\s*:?", "", tone, flags=re.IGNORECASE).strip()
-    return tone
-
-
-def safe_float(x, default=0.0):
-    try:
-        if x is None:
-            return default
-        x = float(x)
-        if math.isnan(x) or math.isinf(x):
-            return default
-        return x
-    except Exception:
-        return default
+from emote.preprocessing import safe_float
+from emote.tone import (
+    _extract_first_json_object,
+    _normalize_extracted_field,
+    generate_flamingo_tone,
+    is_wrong_tone_output,
+    load_flamingo_next,
+    load_tone_extractor_llm,
+    strip_tone_prefix,
+)
 
 # Praat / Parselmouth features for final audio
+
 
 def summarize_level(value, low_thr, high_thr, low_text, mid_text, high_text):
     if value < low_thr:
@@ -196,187 +186,7 @@ def extract_parselmouth_features(
     return features, acoustic_summary
 
 
-# Flamingo Next Think
-
-def load_flamingo_next(
-    model_id: str = "nvidia/audio-flamingo-next-think-hf",
-    dtype=torch.bfloat16,
-):
-    from transformers import AutoModel, AutoProcessor
-
-    processor = AutoProcessor.from_pretrained(model_id)
-
-    model = AutoModel.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="auto",
-    )
-
-    model.eval()
-    return model, processor
-
-
-def extract_final_answer(text: str) -> str:
-    text = text.strip()
-
-    text = re.sub(
-        r"<think>.*?</think>",
-        "",
-        text,
-        flags=re.DOTALL,
-    ).strip()
-
-    patterns = [
-        r"Final answer\s*:\s*(.*)",
-        r"Final\s*:\s*(.*)",
-        r"Answer\s*:\s*(.*)",
-        r"Output\s*:\s*(.*)",
-    ]
-
-    for p in patterns:
-        m = re.search(p, text, flags=re.IGNORECASE | re.DOTALL)
-        if m:
-            text = m.group(1).strip()
-            break
-
-    return " ".join(text.split())
-
-
-def clean_tone_description(text: str) -> str:
-    text = extract_final_answer(text)
-
-    text = re.sub(r"^\[tone\]\s*:?", "", text, flags=re.IGNORECASE).strip()
-    text = re.sub(r"^tone\s*:?", "", text, flags=re.IGNORECASE).strip()
-
-    text = re.sub(
-        r"from\s*<\|?[\d.]+\|?>s?\s*to\s*<\|?[\d.]+\|?>s?",
-        "",
-        text,
-    )
-    text = re.sub(r"<\|[\d.]+\|>s?", "", text)
-
-    text = text.strip(" .,\n\t")
-
-    if not text:
-        text = "unclear vocal tone"
-
-    return text
-
-
-@torch.inference_mode()
-def generate_flamingo_tone(
-    audio_path: Path,
-    model,
-    processor,
-    max_new_tokens: int = 4096,
-):
-    prompt = (
-        "Reason step by step with timestamps before answering. "
-        "Listen to the speech and extract the spoken words and vocal tone. "
-        "Do not infer the emotion label. "
-        "For the tone be descreptive, mention emotional cues such as pitch, loudness, speaking rate, pauses, tension, laughter, pace, delivery,"
-        "sighing, uncertainty, crying, shouting, whispering, or breathiness if audible. "
-        "Focus on how the words are spoken, not just what is spoken. "
-        "Be descriptive but do not add details not supported by the audio. "
-    )
-
-    conversation = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": prompt},
-                {"type": "audio", "path": str(audio_path)},
-            ],
-        }
-    ]
-
-    batch = processor.apply_chat_template(
-        conversation,
-        tokenize=True,
-        return_dict=True,
-    ).to(model.device)
-
-    if "input_features" in batch:
-        batch["input_features"] = batch["input_features"].to(model.dtype)
-
-    generated = model.generate(
-        **batch,
-        max_new_tokens=max_new_tokens,
-        repetition_penalty=1.2,
-    )
-
-    prompt_len = batch["input_ids"].shape[1]
-    completion = generated[:, prompt_len:]
-
-    output = processor.batch_decode(
-        completion,
-        skip_special_tokens=True,
-        clean_up_tokenization_spaces=False,
-    )[0]
-
-    tone = clean_tone_description(output)
-    return tone, output
-
-
 # Qwen tone extractor
-
-def load_tone_extractor_llm(
-    model_id: str = "Qwen/Qwen3-14B",
-    dtype=torch.bfloat16,
-):
-    tokenizer = AutoTokenizer.from_pretrained(model_id)
-
-    model_llm = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="cuda" if torch.cuda.is_available() else "auto",
-    ).eval()
-
-    return model_llm, tokenizer
-
-
-def _extract_first_json_object(text: str):
-    """
-    Extract the first valid JSON object from a model output.
-    Handles outputs with extra text, markdown fences, or Qwen thinking text.
-    """
-    text = str(text or "").strip()
-
-    text = re.sub(r"^```(?:json)?", "", text.strip(), flags=re.IGNORECASE).strip()
-    text = re.sub(r"```$", "", text.strip()).strip()
-
-    decoder = json.JSONDecoder()
-
-    for i, ch in enumerate(text):
-        if ch != "{":
-            continue
-        try:
-            obj, _ = decoder.raw_decode(text[i:])
-            if isinstance(obj, dict):
-                return obj
-        except json.JSONDecodeError:
-            continue
-
-    return None
-
-
-def _normalize_extracted_field(x) -> str:
-    if x is None:
-        return ""
-    x = str(x).strip()
-    x = re.sub(r"\s+", " ", x)
-    return x.strip()
-
-
-def is_wrong_tone_output(tone: str) -> bool:
-    """
-    True only when the Qwen extractor explicitly outputs wrong tone.
-    This is intentionally strict so normal descriptions containing the words
-    wrong/tone are not skipped accidentally.
-    """
-    x = strip_tone_prefix(str(tone or "")).strip().lower()
-    x = re.sub(r"[\s\.!,;:]+$", "", x).strip()
-    return x == "wrong tone"
 
 
 @torch.inference_mode()
@@ -506,81 +316,10 @@ Text:
     }
 
 
-@torch.inference_mode()
-def extract_tone_with_llm_and_acoustics(
-    flamingo_raw_text: str,
-    acoustic_summary: str,
-    acoustic_features: dict,
-    model_llm,
-    tokenizer,
-    max_new_tokens: int = 100,
-):
-#     prompt = f"""
-# You are a tone extractor.
-
-# Your task is to extract the speaker's vocal tone from:
-# 1. a free-text audio description produced by another model
-# 2. low-level acoustic features from Praat/parselmouth
-
-# Rules:
-# - Focus only on vocal delivery and prosody.
-# - Do not infer or mention emotion labels.
-# - Stay faithful to the evidence.
-# - If the free-text model and acoustic features differ, prefer the overlap between them.
-# - Mention cues like pitch, loudness, speaking rate, tension, breathiness, shakiness, noisiness, pauses, or instability only if supported.
-# - Output only one concise phrase in the format: [tone]: description.
-
-# Flamingo raw description:
-# {flamingo_raw_text}
-
-# Acoustic summary:
-# {acoustic_summary}
-
-# Acoustic features:
-# {json.dumps(acoustic_features, ensure_ascii=False)}
-
-# Output:
-# """
-
-#     messages = [{"role": "user", "content": prompt}]
-
-#     formatted_prompt = tokenizer.apply_chat_template(
-#         messages,
-#         tokenize=False,
-#         add_generation_prompt=True,
-#     )
-
-#     inputs = tokenizer(
-#         formatted_prompt,
-#         return_tensors="pt",
-#     ).to(model_llm.device)
-
-#     output = model_llm.generate(
-#         **inputs,
-#         max_new_tokens=max_new_tokens,
-#         do_sample=False,
-#     )
-
-#     completion = output[:, inputs["input_ids"].shape[1]:]
-#     decoded = tokenizer.decode(completion[0], skip_special_tokens=True)
-
-#     tone = clean_tone_description(decoded)
-#     if not tone.lower().startswith("[tone]"):
-#         tone = f"[tone]: {tone}"
-    tone = acoustic_summary
-    decoded = acoustic_summary
-    return tone, decoded
-
-
 # Target formatting
 
 def build_original_timeline_target_text(event):
-    """
-    Alternative/audit target using timestamps relative to the original MELD clip.
-
-    This is mainly useful for continuous_crop cases, because the continuous crop
-    preserves the original source span. It is NOT the main training target.
-    """
+    """Format timestamps on the source MELD timeline for auditing."""
     tone = strip_tone_prefix(event["tone"])
 
     start = safe_float(event["speech_start_original_audio"], 0.0)
@@ -596,14 +335,7 @@ def build_original_timeline_target_text(event):
 
 
 def build_cut_audio_target_text(event):
-    """
-    Main target using timestamps relative to the final cropped/rebuilt audio.
-
-    This should match record["audio_path"].
-    Use this for both:
-        - continuous_crop
-        - rebuild_chunks
-    """
+    """Format training timestamps relative to the cropped or rebuilt WAV."""
     tone = strip_tone_prefix(event["tone"])
 
     start = safe_float(event["start"], 0.0)
@@ -676,13 +408,7 @@ def annotate_meld_tone_from_final_audio(
     flamingo_max_new_tokens: int = 4096,
     qwen_max_new_tokens: int = 4000,
 ):
-    """
-    Script 2: read final audio records from script 1, run tone annotation, and
-    write the final training JSONL.
-
-    The Qwen extraction still happens only after Flamingo is offloaded, matching
-    the original memory-saving design.
-    """
+    """Run Flamingo on the cleaned clips, release it, then use Qwen to extract tone."""
     input_jsonl = Path(input_jsonl)
     if output_root is None:
         output_root = input_jsonl.parent
@@ -1002,7 +728,7 @@ def annotate_meld_tone_from_final_audio(
 
 if __name__ == "__main__":
     annotate_meld_tone_from_final_audio(
-        input_jsonl=Path("/home/es.aau.dk/yi43jj/emo/AffectGPT/AffectGPT/my_affectgpt/emo_datasets/meld_train_final_GOLD/meld_final_audio_for_tone_annotation.jsonl"),
+        input_jsonl=Path("meld_train_final_GOLD/meld_final_audio_for_tone_annotation.jsonl"),
         output_root=Path("./MELD_GOLD_train_final_tone"),
 
         use_flamingo=True,
