@@ -1,5 +1,6 @@
 """File names, WAV handling, and interval operations shared by corpus preparation scripts."""
 
+import json
 import math
 import re
 import tempfile
@@ -7,6 +8,35 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+
+
+def iter_records(path):
+    """Stream JSONL logs, which can be much larger than the corresponding training file."""
+    path = Path(path)
+    with path.open(encoding="utf-8") as file:
+        if path.suffix.lower() == ".json":
+            data = json.load(file)
+            if isinstance(data, dict):
+                for key in ("data", "records", "samples"):
+                    if isinstance(data.get(key), list):
+                        data = data[key]
+                        break
+                else:
+                    data = [data]
+            if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
+                raise ValueError(f"Expected JSON records in {path}")
+            yield from data
+            return
+        for line_no, line in enumerate(file, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Invalid record at {path}:{line_no}") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"Expected an object at {path}:{line_no}")
+            yield row
 
 
 def make_safe_id(x: str) -> str:
@@ -66,6 +96,15 @@ def write_temp_wav(y: np.ndarray, sr: int):
     tmp.close()
     write_wav(tmp_path, y, sr)
     return tmp_path
+
+
+def trim_grid(max_trim_sec, steps):
+    """Include the exact limit when it falls between two candidate cuts."""
+    limit = max(0.0, safe_float(max_trim_sec))
+    grid = [x for x in steps if x <= limit + 1e-9]
+    if limit > 0 and all(abs(limit - x) > 1e-6 for x in grid):
+        grid.append(limit)
+    return sorted({round(x, 3) for x in grid if x > 0})
 
 
 def merge_intervals(intervals, gap_sec=0.10):

@@ -1,5 +1,6 @@
 """Select IEMOCAP speaker turns, check the audio against transcripts, and preserve source times."""
 
+import argparse
 import copy
 import difflib
 import json
@@ -20,6 +21,7 @@ from emote.alignment import (
     token_edit_operation_counts,
     tokenize_text,
 )
+from emote.iemocap import session_split
 from emote.preprocessing import (
     apply_asymmetric_padding_to_interval,
     find_vad_gaps_inside_span,
@@ -28,6 +30,7 @@ from emote.preprocessing import (
     make_safe_id,
     merge_intervals,
     safe_float,
+    trim_grid,
     write_temp_wav,
     write_wav,
 )
@@ -40,8 +43,6 @@ def interval_overlap(a_start, a_end, b_start, b_end):
 def interval_duration(intervals):
     return round(sum(max(0.0, x["end"] - x["start"]) for x in intervals), 3)
 
-
-# Text matching helpers
 
 EMOTION_LABEL_MAP = {
     "neu": "neutral",
@@ -229,8 +230,6 @@ def passes_insertion_rejection(
     return ok, stats
 
 
-# IEMOCAP parsing
-
 def parse_iemocap_emoeval_file(path: Path):
     items = []
 
@@ -294,11 +293,15 @@ def parse_iemocap_transcription_file(path: Path):
     return trans
 
 
-def collect_iemocap_items(iemocap_root: Path):
+def collect_iemocap_items(iemocap_root: Path, split: str = "all"):
+    if split not in {"train", "test", "all"}:
+        raise ValueError("IEMOCAP split must be train, test or all")
     all_items = []
 
     for session_dir in sorted(iemocap_root.glob("Session*")):
         session = session_dir.name
+        if split != "all" and session_split(session) != split:
+            continue
 
         emoeval_dir = session_dir / "dialog" / "EmoEvaluation"
         trans_dir = session_dir / "dialog" / "transcriptions"
@@ -347,8 +350,6 @@ def build_dialogue_annotation_index(items):
     return dict(index)
 
 
-# Audio extraction / loading
-
 def cut_wav_segment(
     source_wav: Path,
     out_wav: Path,
@@ -383,8 +384,6 @@ def cut_wav_segment(
     except subprocess.CalledProcessError:
         return False
 
-
-# Silero VAD
 
 def load_silero_vad_model(use_onnx: bool = False):
     """Load the installed Silero model and its audio and timestamp helpers."""
@@ -433,8 +432,6 @@ def get_speech_timestamps_silero(
         for seg in speech_timestamps
     ]
 
-
-# rVAD + VAD debug chunks
 
 def load_rvad_debug_detector():
     """Load rVADfast for speech detection or comparison with Silero timestamps."""
@@ -714,8 +711,6 @@ def collect_vad_timestamps_and_debug(
     }
 
 
-# Whisper ASR
-
 def load_whisper_asr(model_name: str = "medium", device: str | None = None):
     import whisper
 
@@ -807,9 +802,6 @@ def align_known_utterance_text_with_whisperx(
         return None
 
     return aligned
-
-
-# Chunk selection
 
 
 def score_audio_interval_against_target(
@@ -1233,22 +1225,8 @@ def maybe_trim_chunk_boundaries_with_whisper(
     end_sec = safe_float(end_sec, 0.0)
     min_best_quality_candidates_for_trim = int(max(1, min_best_quality_candidates_for_trim))
 
-    def _make_trim_grid_head(max_trim_sec: float):
-        max_trim_sec = max(0.0, safe_float(max_trim_sec, 0.0))
-        base = [0.15, 0.25, 0.3, 0.35, 0.45, 0.6, 0.75]
-        grid = [x for x in base if x <= max_trim_sec + 1e-9]
-        if max_trim_sec > 0 and all(abs(max_trim_sec - x) > 1e-6 for x in grid):
-            grid.append(max_trim_sec)
-        return sorted(set(round(x, 3) for x in grid if x > 0))
-    def _make_trim_grid_tail(max_trim_sec: float):
-        max_trim_sec = max(0.0, safe_float(max_trim_sec, 0.0))
-        base = [0.05, 0.08, 0.15, 0.18, 0.18, 0.25, 0.55, 0.60]
-        grid = [x for x in base if x <= max_trim_sec + 1e-9]
-        if max_trim_sec > 0 and all(abs(max_trim_sec - x) > 1e-6 for x in grid):
-            grid.append(max_trim_sec)
-        return sorted(set(round(x, 3) for x in grid if x > 0))
-    head_grid = _make_trim_grid_head(head_trim_sec)
-    tail_grid = _make_trim_grid_tail(tail_trim_sec)
+    head_grid = trim_grid(head_trim_sec, (0.15, 0.25, 0.3, 0.35, 0.45, 0.6, 0.75))
+    tail_grid = trim_grid(tail_trim_sec, (0.05, 0.08, 0.15, 0.18, 0.25, 0.55, 0.60))
 
     debug = {
         "enabled": bool(enable_head_trim or enable_tail_trim),
@@ -1581,14 +1559,13 @@ def maybe_trim_chunk_boundaries_with_whisper(
                 "min_required": min_best_quality_candidates_for_trim,
                 "best_quality_key": list(best_quality_key) if best_quality_key is not None else None,
             })
-            return None, ties, best_quality_key
+            return None
 
+        mean_trim_sec = _mean([c.get("trim_sec", 0.0) for c in ties])
         if trim_type == "head":
-            mean_trim_sec = _mean([c.get("trim_sec", 0.0) for c in ties])
             candidate_start = min(end_sec - min_remaining_sec, start_sec + mean_trim_sec)
             candidate_end = end_sec
         elif trim_type == "tail":
-            mean_trim_sec = _mean([c.get("trim_sec", 0.0) for c in ties])
             candidate_start = start_sec
             candidate_end = max(start_sec + min_remaining_sec, end_sec - mean_trim_sec)
         else:
@@ -1600,7 +1577,7 @@ def maybe_trim_chunk_boundaries_with_whisper(
                 "reason": "mean_trim_created_too_short_interval",
                 "mean_trim_sec": round(mean_trim_sec, 4),
             })
-            return None, ties, best_quality_key
+            return None
 
         mean_score = score_audio_interval_against_target(
             y_full=y_full,
@@ -1633,7 +1610,7 @@ def maybe_trim_chunk_boundaries_with_whisper(
                 "best_quality_key": list(best_quality_key),
                 "dual_whisper_guard_summary": mean_score.get("dual_whisper_guard_summary"),
             })
-            return None, ties, best_quality_key
+            return None
 
         mean_candidate = {
             "trim_type": trim_type,
@@ -1651,7 +1628,7 @@ def maybe_trim_chunk_boundaries_with_whisper(
                 for c in ties
             ],
         }
-        return mean_candidate, ties, best_quality_key
+        return mean_candidate
 
     def _score_and_validate_mean_both(head_source_candidates, tail_source_candidates):
         head_ties, head_best_quality_key = _best_quality_ties(head_source_candidates)
@@ -1756,13 +1733,11 @@ def maybe_trim_chunk_boundaries_with_whisper(
     tail_raw_candidates = [c for c in raw_safe_candidates if c["trim_type"] == "tail"]
 
     mean_single_candidates = []
-    mean_head_candidate, head_ties, head_best_quality_key = _score_and_validate_mean_single("head", head_raw_candidates) if head_raw_candidates else (None, [], None)
-    mean_tail_candidate, tail_ties, tail_best_quality_key = _score_and_validate_mean_single("tail", tail_raw_candidates) if tail_raw_candidates else (None, [], None)
-
-    if mean_head_candidate is not None:
-        mean_single_candidates.append(mean_head_candidate)
-    if mean_tail_candidate is not None:
-        mean_single_candidates.append(mean_tail_candidate)
+    for side, candidates in (("head", head_raw_candidates), ("tail", tail_raw_candidates)):
+        if candidates:
+            candidate = _score_and_validate_mean_single(side, candidates)
+            if candidate is not None:
+                mean_single_candidates.append(candidate)
 
     mean_combined_candidates = []
     if allow_both_boundary_trims and head_raw_candidates and tail_raw_candidates:
@@ -2115,9 +2090,6 @@ def get_asr_text_for_rejected_interval(rejected_interval, chunk_debug):
     return ""
 
 
-# Acoustic helpers
-
-
 def classify_pause_or_laughter_acoustically(
     y_full: np.ndarray,
     sr: int,
@@ -2362,8 +2334,6 @@ def merge_selected_intervals_across_acoustic_gaps(
     return merged, debug
 
 
-# Dialogue annotation cross-talk helpers
-
 def find_opposite_speaker_annotation_overlaps_in_dialogue(
     item,
     dialogue_annotation_index,
@@ -2530,8 +2500,6 @@ def trim_crop_boundaries_against_other_speaker_annotations(
 
     return round(new_start, 3), round(new_end, 3), actions, True
 
-
-# Hybrid cross-talk decision
 
 def decide_iemocap_hybrid_cleaning_mode(
     y_full: np.ndarray,
@@ -2700,8 +2668,6 @@ def decide_iemocap_hybrid_cleaning_mode(
         "active_vad_gap_crosstalk_intervals": active_vad_gap_crosstalk,
     }
 
-
-# Cleaning audio builders
 
 def build_annotation_fast_path_audio(
     dialogue_wav: Path,
@@ -2931,8 +2897,6 @@ def rebuild_audio_from_selected_chunks(
         "cleaning_mode": "rebuild_chunks",
     }
 
-
-# Verification
 
 def verify_cleaned_audio_matches_utterance(
     cleaned_wav_path: Path,
@@ -3796,8 +3760,6 @@ def maybe_apply_final_grid_boundary_trim_after_whisperx(
     return candidate_build, candidate_verify, debug
 
 
-# Main IEMOCAP final-audio pipeline
-
 def build_iemocap_final_audio_files(
     iemocap_root: Path,
     output_root: Path,
@@ -3951,7 +3913,7 @@ def build_iemocap_final_audio_files(
         output_vad_debug_dir.mkdir(parents=True, exist_ok=True)
 
     print("Collecting IEMOCAP items...")
-    all_items = collect_iemocap_items(iemocap_root)
+    all_items = collect_iemocap_items(iemocap_root, split)
     dialogue_annotation_index = build_dialogue_annotation_index(all_items)
 
     items = all_items
@@ -4701,10 +4663,11 @@ def build_iemocap_final_audio_files(
 
             speaker = "speaker1" if item["speaker_code"] in {"F", "M"} else "speaker_unknown"
 
+            item_split = session_split(item["session"]) or split
             event = {
                 "type": "speech_emotion",
                 "dataset": "IEMOCAP",
-                "split": split,
+                "split": item_split,
                 "id": sample_id,
                 "index": idx,
                 "session": item["session"],
@@ -4761,7 +4724,7 @@ def build_iemocap_final_audio_files(
             record = {
                 "id": sample_id,
                 "dataset": "IEMOCAP",
-                "split": split,
+                "split": item_split,
                 "audio_path": str(final_audio_path),
                 "window_audio_path": str(source_wav_path),
                 "dialogue_wav": str(dialogue_wav),
@@ -4777,7 +4740,7 @@ def build_iemocap_final_audio_files(
             debug_record = {
                 "id": sample_id,
                 "dataset": "IEMOCAP",
-                "split": split,
+                "split": item_split,
                 "num_segments": len(final_speech_timestamps),
                 "audio_path": str(final_audio_path),
                 "window_audio_path": str(source_wav_path),
@@ -4869,10 +4832,15 @@ def build_iemocap_final_audio_files(
 if __name__ == "__main__":
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("train", "test", "all"), default="train")
+    parser.add_argument("--iemocap-root", type=Path, default=Path("IEMOCAP/IEMOCAP_full_release"))
+    parser.add_argument("--output-root", type=Path, default=Path("iemocap_final_Gold"))
+    args = parser.parse_args()
     build_iemocap_final_audio_files(
-        iemocap_root=Path("./IEMOCAP/IEMOCAP_full_release"),
-        output_root=Path("./iemocap_final_Gold"),
-        split="train",
+        iemocap_root=args.iemocap_root,
+        output_root=args.output_root,
+        split=args.split,
         sr=16000,
 
         allowed_emotions=None,

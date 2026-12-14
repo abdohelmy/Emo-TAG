@@ -1,24 +1,24 @@
 """Annotate cleaned MELD clips with tone descriptions and timestamps on both timelines."""
 
+import argparse
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import parselmouth
 import torch
 
-from emote.preprocessing import safe_float
+from emote.acoustics import jitter_and_shimmer
+from emote.preprocessing import iter_records, safe_float
 from emote.tone import (
-    _extract_first_json_object,
-    _normalize_extracted_field,
+    extract_meld_tones,
     generate_flamingo_tone,
     is_wrong_tone_output,
     load_flamingo_next,
     load_tone_extractor_llm,
     strip_tone_prefix,
 )
-
-# Praat / Parselmouth features for final audio
 
 
 def summarize_level(value, low_thr, high_thr, low_text, mid_text, high_text):
@@ -66,29 +66,9 @@ def extract_parselmouth_features(
     else:
         intensity_mean = intensity_std = intensity_min = intensity_max = intensity_range = 0.0
 
-    try:
-        point_process = parselmouth.praat.call(
-            snd, "To PointProcess (periodic, cc)", pitch_floor, pitch_ceiling
-        )
-        jitter_local = safe_float(
-            parselmouth.praat.call(
-                point_process,
-                "Get jitter (local)",
-                0, 0, pitch_floor, pitch_ceiling, 1.3
-            ),
-            0.0,
-        )
-        shimmer_local = safe_float(
-            parselmouth.praat.call(
-                [snd, point_process],
-                "Get shimmer (local)",
-                0, 0, pitch_floor, pitch_ceiling, 1.3, 1.6
-            ),
-            0.0,
-        )
-    except Exception:
-        jitter_local = 0.0
-        shimmer_local = 0.0
+    jitter, shimmer = jitter_and_shimmer(snd, pitch_floor, pitch_ceiling)
+    jitter_local = safe_float(jitter)
+    shimmer_local = safe_float(shimmer)
 
     try:
         harmonicity = snd.to_harmonicity_cc()
@@ -186,181 +166,19 @@ def extract_parselmouth_features(
     return features, acoustic_summary
 
 
-# Qwen tone extractor
-
-
-@torch.inference_mode()
-def extract_speech_tone_from_flamingo_raw_with_qwen(
-    flamingo_raw: str,
-    emotion: str,
-    model,
-    tokenizer,
-    max_new_tokens: int = 256,
-):
-    flamingo_raw = str(flamingo_raw or "").strip()
-    emotion = str(emotion or "").strip()
-
-    if not flamingo_raw:
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "empty_flamingo_raw",
-            "qwen_raw": "",
-        }
-
-    system_prompt = (
-        "You are an affective and emotionally aware extraction model. "
-        "Do not invent missing tone or speech."
+def build_target_text(record, tone, *, original=False):
+    if original:
+        start = safe_float(record.get("speech_start_original_audio"))
+        end = safe_float(record.get("speech_end_original_audio"))
+    else:
+        start = safe_float(record.get("start"))
+        end = round(safe_float(record.get("end", record.get("final_audio_duration"))), 3)
+    return (
+        f'[speech] <speaker1>: "{record["utterance"]}" '
+        f"from <|{start:.2f}|>s to <|{end:.2f}|>s, "
+        f"[tone] {strip_tone_prefix(tone)}, "
+        f"[emotion] {record['emotion']}."
     )
-
-    user_prompt = f"""
-Extract the spoken speech and vocal tone from below.
-
-Return ONLY valid JSON with exactly these keys:
-{{
-  "speech": "...",
-  "tone": "..."
-}}
-
-
-Rules:
-- Use the full text, including any <think> trace.
-- The speech is the transcript/spoken words if present.
-- The speech is usually scattered in segments between quotation marks; concatenate quoted speech spans without repetition.
-- Focus on the main speaker only, ignore background laughter or other speakers if present.
-- The tone should summarize the vocal/acoustic delivery, not the semantic content.
-- The tone description should be one or two concise sentences, strictly around 10 to 30 words in total.
-- Focus on the emotional and acoustic cues, including pitch, loudness, pace, pauses, tension, laughter, sighing, crying, shouting, whispering, breathiness, hesitation, trembling, or vocal strain, if present.
-- Do not add unnecessary explanation or preamble.
-- Do not add details that are not supported by the text.
-- If the tone is clearly inconsistent with the given emotion, output "wrong tone" as the tone.
-
-Emotion:
-{emotion}
-
-Text:
-{flamingo_raw}
-""".strip()
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
-    ]
-
-    # Qwen3 supports enable_thinking=True in recent Transformers versions.
-    # The fallback keeps the script compatible with older tokenizer wrappers.
-    try:
-        text = tokenizer.apply_chat_template(
-            messages,
-            tokenize=False,
-            add_generation_prompt=True,
-            enable_thinking=True,
-        )
-    except TypeError:
-        text = tokenizer.apply_chat_template(
-            messages,
-            tokenize=False,
-            add_generation_prompt=True,
-        )
-
-    model_inputs = tokenizer(
-        [text],
-        return_tensors="pt",
-    )
-
-    model_inputs = {
-        k: v.to(model.device)
-        for k, v in model_inputs.items()
-    }
-    generated_ids = model.generate(
-        **model_inputs,
-        max_new_tokens=max_new_tokens,
-        do_sample=True,
-        temperature=0.6,
-        top_p=0.95,
-        top_k=20,
-    )
-
-    completion_ids = [
-        output_ids[len(input_ids):]
-        for input_ids, output_ids in zip(model_inputs["input_ids"], generated_ids)
-    ]
-
-    qwen_raw = tokenizer.batch_decode(
-        completion_ids,
-        skip_special_tokens=True,
-        clean_up_tokenization_spaces=False,
-    )[0].strip()
-
-    obj = _extract_first_json_object(qwen_raw)
-
-    if not isinstance(obj, dict):
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "qwen_output_not_valid_json",
-            "qwen_raw": qwen_raw,
-        }
-
-    speech = _normalize_extracted_field(obj.get("speech", ""))
-    tone = _normalize_extracted_field(obj.get("tone", ""))
-
-    return {
-        "speech": speech,
-        "tone": tone,
-        "ok": True,
-        "reason": "ok",
-        "qwen_raw": qwen_raw,
-    }
-
-
-# Target formatting
-
-def build_original_timeline_target_text(event):
-    """Format timestamps on the source MELD timeline for auditing."""
-    tone = strip_tone_prefix(event["tone"])
-
-    start = safe_float(event["speech_start_original_audio"], 0.0)
-    end = safe_float(event["speech_end_original_audio"], 0.0)
-
-    text = (
-        f'[speech] <speaker1>: "{event["utterance"]}" '
-        f'from <|{start:.2f}|>s to <|{end:.2f}|>s, '
-        f'[tone] {tone}, '
-        f'[emotion] {event["emotion"]}.'
-    )
-    return text
-
-
-def build_cut_audio_target_text(event):
-    """Format training timestamps relative to the cropped or rebuilt WAV."""
-    tone = strip_tone_prefix(event["tone"])
-
-    start = safe_float(event["start"], 0.0)
-    end = safe_float(event["end"], 0.0)
-
-    text = (
-        f'[speech] <speaker1>: "{event["utterance"]}" '
-        f'from <|{start:.2f}|>s to <|{end:.2f}|>s, '
-        f'[tone] {tone}, '
-        f'[emotion] {event["emotion"]}.'
-    )
-    return text
-
-
-# Main MELD tone-annotation pipeline
-
-def read_jsonl(path: Path):
-    records = []
-    with path.open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            records.append(json.loads(line))
-    return records
 
 
 def write_skipped_record(fskip, record, reason, extra=None):
@@ -382,33 +200,25 @@ def write_skipped_record(fskip, record, reason, extra=None):
     fskip.write(json.dumps(out, ensure_ascii=False) + "\n")
 
 
-def build_event_from_pending_record(record: dict, final_tone: str):
-    return {
-        "type": "speech_emotion",
-        "speaker": "speaker1",
-        "utterance": record["utterance"],
-        "emotion": record["emotion"],
-        "tone": final_tone,
-        "start": safe_float(record.get("start", 0.0), 0.0),
-        "end": round(safe_float(record.get("end", record.get("final_audio_duration", 0.0)), 0.0), 3),
-        "speech_start_original_audio": safe_float(record.get("speech_start_original_audio", 0.0), 0.0),
-        "speech_end_original_audio": safe_float(record.get("speech_end_original_audio", 0.0), 0.0),
-    }
-
-
 def annotate_meld_tone_from_final_audio(
     input_jsonl: Path,
     output_root: Path | None = None,
-
     use_flamingo: bool = True,
     flamingo_model_id: str = "nvidia/audio-flamingo-next-think-hf",
     use_tone_extractor_llm: bool = True,
     tone_extractor_model_id: str = "Qwen/Qwen3-14B",
-
     flamingo_max_new_tokens: int = 4096,
     qwen_max_new_tokens: int = 4000,
+    qwen_batch_size: int = 1,
+    run_original_audio_flamingo: bool = True,
+    enable_timing: bool = False,
+    timing_log_every: int = 25,
+    split: str | None = None,
 ):
     """Run Flamingo on the cleaned clips, release it, then use Qwen to extract tone."""
+    if qwen_batch_size < 1 or timing_log_every < 1:
+        raise ValueError("Batch size and timing interval must be positive")
+    start = perf_counter()
     input_jsonl = Path(input_jsonl)
     if output_root is None:
         output_root = input_jsonl.parent
@@ -421,14 +231,14 @@ def annotate_meld_tone_from_final_audio(
     wrong_tone_jsonl = output_root / "meld_hybrid_pause_aware_wrong_tone_skipped.jsonl"
     debug_jsonl = output_root / "meld_tone_annotation_debug.jsonl"
 
-    records = read_jsonl(input_jsonl)
+    records = list(iter_records(input_jsonl))
+    if split and any(row.get("split") not in (None, split) for row in records):
+        raise ValueError(f"{input_jsonl} contains records outside the requested {split} split")
     print(f"Loaded pending audio records: {len(records)}")
 
     flamingo_model, flamingo_processor = None, None
-    model_llm, tokenizer_llm = None, None
 
     stats = {
-        "num_input": len(records),
         "num_flamingo_failed": 0,
         "num_skipped_wrong_tone": 0,
         "num_written": 0,
@@ -440,7 +250,7 @@ def annotate_meld_tone_from_final_audio(
         wrong_tone_jsonl.open("w", encoding="utf-8") as fwrong,
         debug_jsonl.open("w", encoding="utf-8") as fdebug,
     ):
-        pending_qwen_records = []
+        pending = []
 
         if use_flamingo:
             print("Loading Flamingo...")
@@ -451,7 +261,7 @@ def annotate_meld_tone_from_final_audio(
         for idx, record in enumerate(records):
             sample_id = record["id"]
             final_audio_path = Path(record["audio_path"])
-            source_wav_path = Path(record.get("original_audio_path", ""))
+            source_wav_path = Path(record.get("original_audio_path") or "")
 
             try:
                 acoustic_features, acoustic_summary = extract_parselmouth_features(final_audio_path)
@@ -474,13 +284,17 @@ def annotate_meld_tone_from_final_audio(
                     tone_trimmed_flamingo = "unclear vocal tone"
                     flamingo_raw_trimmed = ""
 
-                if source_wav_path.exists():
+                if not run_original_audio_flamingo:
+                    tone_original_flamingo_cleaned, flamingo_raw_original = "not generated", ""
+                elif source_wav_path.is_file():
                     try:
-                        tone_original_flamingo_cleaned, flamingo_raw_original = generate_flamingo_tone(
-                            audio_path=source_wav_path,
-                            model=flamingo_model,
-                            processor=flamingo_processor,
-                            max_new_tokens=flamingo_max_new_tokens,
+                        tone_original_flamingo_cleaned, flamingo_raw_original = (
+                            generate_flamingo_tone(
+                                audio_path=source_wav_path,
+                                model=flamingo_model,
+                                processor=flamingo_processor,
+                                max_new_tokens=flamingo_max_new_tokens,
+                            )
                         )
                     except Exception as ex:
                         print(f"[WARN] Flamingo original-audio failed for {sample_id}: {ex}")
@@ -490,233 +304,132 @@ def annotate_meld_tone_from_final_audio(
                     tone_original_flamingo_cleaned = "original audio unavailable"
                     flamingo_raw_original = ""
 
-                qwen_extraction = {
-                    "speech": "",
-                    "tone": "",
-                    "ok": False,
-                    "reason": "deferred_until_after_flamingo_offload" if use_tone_extractor_llm else "disabled",
-                    "qwen_raw": "",
-                }
-                extracted_speech_from_flamingo = ""
-                extracted_tone_from_flamingo = ""
-                tone_trimmed_llm_extracted = f"[tone]: {tone_trimmed_flamingo}"
-                tone_llm_fused_with_acoustics = tone_trimmed_llm_extracted
-                llm_fused_raw = ""
-                final_tone = tone_trimmed_llm_extracted
-
             else:
-                tone_trimmed_flamingo = "not generated"
-                flamingo_raw_trimmed = ""
-                tone_original_flamingo_cleaned = "not generated"
-                flamingo_raw_original = ""
-                tone_trimmed_llm_extracted = "not generated"
-                tone_llm_fused_with_acoustics = "not generated"
-                llm_fused_raw = ""
-                qwen_extraction = {
-                    "speech": "",
-                    "tone": "",
-                    "ok": False,
-                    "reason": "flamingo_disabled",
-                    "qwen_raw": "",
-                }
-                extracted_speech_from_flamingo = ""
-                extracted_tone_from_flamingo = ""
-                final_tone = "not generated"
+                tone_trimmed_flamingo = tone_original_flamingo_cleaned = "not generated"
+                flamingo_raw_trimmed = flamingo_raw_original = ""
 
-            event = build_event_from_pending_record(record, final_tone)
-            target_text = build_cut_audio_target_text(event)
-            cleaning_mode = str(record.get("cleaning_mode", ""))
-
-            if cleaning_mode.startswith("continuous_crop") or cleaning_mode.startswith("full_utterance_accept"):
-                alternative_original_timeline_target = build_original_timeline_target_text(event)
-            else:
-                alternative_original_timeline_target = None
-
-            output_record = {
-                "id": sample_id,
-                "dataset": record.get("dataset", "MELD"),
-                "split": record.get("split"),
-                "audio_path": str(final_audio_path),
-                "target_text": target_text,
-                "alternative_original_timeline_target": alternative_original_timeline_target,
-                "instruction": (
-                    "Describe the timestamped speech, vocal tone, "
-                    "and affective event in the audio."
-                ),
-                "qwen_extracted_speech": extracted_speech_from_flamingo,
-                "qwen_extracted_tone": extracted_tone_from_flamingo,
-            }
-
-            debug_record = {
-                **record,
-                "index": idx,
-                "target_text": target_text,
-                "alternative_original_timeline_target": alternative_original_timeline_target,
-                "tone": final_tone,
-                "tone_trimmed_flamingo": tone_trimmed_flamingo,
-                "flamingo_raw_trimmed": flamingo_raw_trimmed,
-                "tone_original_flamingo_cleaned": tone_original_flamingo_cleaned,
-                "flamingo_raw_original": flamingo_raw_original,
-                "tone_trimmed_llm_extracted": tone_trimmed_llm_extracted,
-                "tone_llm_fused_with_acoustics": tone_llm_fused_with_acoustics,
-                "llm_fused_raw": llm_fused_raw,
-                "qwen_extracted_speech": extracted_speech_from_flamingo,
-                "qwen_extracted_tone": extracted_tone_from_flamingo,
-                "qwen_speech_tone_extraction": qwen_extraction,
-                "parselmouth_features": acoustic_features,
-                "parselmouth_acoustic_summary": acoustic_summary,
-            }
-
-            if use_tone_extractor_llm and use_flamingo:
-                pending_qwen_records.append({
-                    "record": record,
-                    "event": event,
-                    "output_record": output_record,
-                    "debug_record": debug_record,
-                    "flamingo_raw_trimmed": flamingo_raw_trimmed,
+            pending.append(
+                {
+                    **record,
+                    "index": idx,
                     "tone_trimmed_flamingo": tone_trimmed_flamingo,
+                    "flamingo_raw_trimmed": flamingo_raw_trimmed,
                     "tone_original_flamingo_cleaned": tone_original_flamingo_cleaned,
                     "flamingo_raw_original": flamingo_raw_original,
-                    "acoustic_features": acoustic_features,
-                    "acoustic_summary": acoustic_summary,
-                })
-            else:
-                f.write(json.dumps(output_record, ensure_ascii=False) + "\n")
-                fdebug.write(json.dumps(debug_record, ensure_ascii=False) + "\n")
-                stats["num_written"] += 1
-
-                if stats["num_written"] % 25 == 0:
-                    print(f"[OK] Written {stats['num_written']} MELD records")
-
-        if use_tone_extractor_llm and use_flamingo:
-            print(f"Deferred Qwen extraction records: {len(pending_qwen_records)}")
-
-            if flamingo_model is not None:
-                print("Offloading Flamingo before loading Qwen...")
-                del flamingo_model
-                flamingo_model = None
-            if flamingo_processor is not None:
-                del flamingo_processor
-                flamingo_processor = None
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-                torch.cuda.ipc_collect()
-
-            print("Loading tone extractor LLM after Flamingo offload...")
-            model_llm, tokenizer_llm = load_tone_extractor_llm(
-                model_id=tone_extractor_model_id,
+                    "parselmouth_features": acoustic_features,
+                    "parselmouth_acoustic_summary": acoustic_summary,
+                }
             )
+            if enable_timing and (idx + 1) % timing_log_every == 0:
+                print(f"Processed {idx + 1} clips in {perf_counter() - start:.2f}s")
 
-            for pending in pending_qwen_records:
-                record = pending["record"]
-                sample_id = record["id"]
-                event = pending["event"]
-                output_record = pending["output_record"]
-                debug_record = pending["debug_record"]
-                flamingo_raw_trimmed = pending["flamingo_raw_trimmed"]
-                tone_trimmed_flamingo = pending["tone_trimmed_flamingo"]
+        del flamingo_model, flamingo_processor
+        if use_flamingo and torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.ipc_collect()
 
-                if flamingo_raw_trimmed.strip():
-                    try:
-                        qwen_extraction = extract_speech_tone_from_flamingo_raw_with_qwen(
-                            flamingo_raw=flamingo_raw_trimmed,
-                            emotion=record.get("emotion", ""),
-                            model=model_llm,
-                            tokenizer=tokenizer_llm,
-                            max_new_tokens=qwen_max_new_tokens,
-                        )
-                    except Exception as ex:
-                        print(f"[WARN] Qwen speech/tone extractor failed for {sample_id}: {ex}")
-                        qwen_extraction = {
-                            "speech": "",
-                            "tone": "",
-                            "ok": False,
-                            "reason": "exception",
-                            "qwen_raw": "",
-                        }
-                else:
-                    qwen_extraction = {
-                        "speech": "",
-                        "tone": "",
-                        "ok": False,
-                        "reason": "empty_flamingo_raw",
-                        "qwen_raw": "",
-                    }
+        run_qwen = use_flamingo and use_tone_extractor_llm and bool(pending)
+        qwen_start = perf_counter()
+        if run_qwen:
+            model_llm, tokenizer_llm = load_tone_extractor_llm(model_id=tone_extractor_model_id)
 
-                extracted_speech_from_flamingo = qwen_extraction.get("speech", "")
-                extracted_tone_from_flamingo = qwen_extraction.get("tone", "")
+        for offset in range(0, len(pending), qwen_batch_size):
+            batch = pending[offset : offset + qwen_batch_size]
+            if run_qwen:
+                items = [(row["flamingo_raw_trimmed"], row.get("emotion")) for row in batch]
+                results = extract_meld_tones(items, model_llm, tokenizer_llm, qwen_max_new_tokens)
+            else:
+                reason = "disabled" if use_flamingo else "flamingo_disabled"
+                results = [
+                    dict(speech="", tone="", ok=False, reason=reason, qwen_raw="") for _ in batch
+                ]
 
-                if qwen_extraction.get("ok") and extracted_tone_from_flamingo:
-                    final_tone = f"[tone]: {extracted_tone_from_flamingo}"
-                else:
-                    final_tone = f"[tone]: {tone_trimmed_flamingo}"
-
-                if is_wrong_tone_output(extracted_tone_from_flamingo):
+            for record, extraction in zip(batch, results, strict=True):
+                speech, tone = extraction["speech"], extraction["tone"]
+                if is_wrong_tone_output(tone):
                     stats["num_skipped_wrong_tone"] += 1
-                    wrong_tone_debug = {
-                        "reason": "qwen_extracted_wrong_tone",
-                        "audio_path": record.get("audio_path"),
-                        "original_audio_path": record.get("original_audio_path"),
-                        "media_path": record.get("media_path"),
-                        "target_emotion": record.get("emotion"),
-                        "utterance": record.get("utterance"),
-                        "qwen_extraction": qwen_extraction,
-                        "qwen_extracted_speech": extracted_speech_from_flamingo,
-                        "qwen_extracted_tone": extracted_tone_from_flamingo,
-                        "tone_trimmed_flamingo": tone_trimmed_flamingo,
-                        "flamingo_raw_trimmed": flamingo_raw_trimmed,
-                        "tone_original_flamingo_cleaned": pending["tone_original_flamingo_cleaned"],
-                        "flamingo_raw_original": pending["flamingo_raw_original"],
-                        "parselmouth_features": pending["acoustic_features"],
-                        "parselmouth_acoustic_summary": pending["acoustic_summary"],
-                        "cleaning_mode": record.get("cleaning_mode"),
-                        "speech_timestamps_final": record.get("speech_timestamps_final", []),
+                    details = {
+                        key: record.get(key)
+                        for key in (
+                            "audio_path",
+                            "original_audio_path",
+                            "media_path",
+                            "utterance",
+                            "tone_trimmed_flamingo",
+                            "flamingo_raw_trimmed",
+                            "tone_original_flamingo_cleaned",
+                            "flamingo_raw_original",
+                            "parselmouth_features",
+                            "parselmouth_acoustic_summary",
+                            "cleaning_mode",
+                        )
                     }
-                    write_skipped_record(fskip, record, "qwen_extracted_wrong_tone", wrong_tone_debug)
-                    write_skipped_record(fwrong, record, "qwen_extracted_wrong_tone", wrong_tone_debug)
+                    details.update(
+                        reason="qwen_extracted_wrong_tone",
+                        target_emotion=record.get("emotion"),
+                        qwen_extraction=extraction,
+                        qwen_extracted_speech=speech,
+                        qwen_extracted_tone=tone,
+                        speech_timestamps_final=record.get("speech_timestamps_final", []),
+                    )
+                    for stream in (fskip, fwrong):
+                        write_skipped_record(stream, record, details["reason"], details)
                     continue
 
-                event["tone"] = final_tone
-                target_text = build_cut_audio_target_text(event)
-                cleaning_mode = str(record.get("cleaning_mode", ""))
-
-                if cleaning_mode.startswith("continuous_crop") or cleaning_mode.startswith("full_utterance_accept"):
-                    alternative_original_timeline_target = build_original_timeline_target_text(event)
-                else:
-                    alternative_original_timeline_target = None
-
-                output_record["target_text"] = target_text
-                output_record["alternative_original_timeline_target"] = alternative_original_timeline_target
-                output_record["qwen_extracted_speech"] = extracted_speech_from_flamingo
-                output_record["qwen_extracted_tone"] = extracted_tone_from_flamingo
-
-                debug_record["target_text"] = target_text
-                debug_record["alternative_original_timeline_target"] = alternative_original_timeline_target
-                debug_record["tone"] = final_tone
-                debug_record["tone_trimmed_llm_extracted"] = final_tone
-                debug_record["tone_llm_fused_with_acoustics"] = final_tone
-                debug_record["qwen_extracted_speech"] = extracted_speech_from_flamingo
-                debug_record["qwen_extracted_tone"] = extracted_tone_from_flamingo
-                debug_record["qwen_speech_tone_extraction"] = qwen_extraction
-
+                delivery = tone if extraction["ok"] and tone else record["tone_trimmed_flamingo"]
+                final_tone = f"[tone]: {delivery}" if use_flamingo else "not generated"
+                continuous = str(record.get("cleaning_mode", "")).startswith(
+                    ("continuous_crop", "full_utterance_accept")
+                )
+                fields = {
+                    "target_text": build_target_text(record, final_tone),
+                    "alternative_original_timeline_target": (
+                        build_target_text(record, final_tone, original=True) if continuous else None
+                    ),
+                    "qwen_extracted_speech": speech,
+                    "qwen_extracted_tone": tone,
+                }
+                output_record = {
+                    "id": record["id"],
+                    "dataset": record.get("dataset", "MELD"),
+                    "split": record.get("split") or split,
+                    "audio_path": str(Path(record["audio_path"])),
+                    "instruction": "Describe the timestamped speech, vocal tone, and affective event in the audio.",
+                    **fields,
+                }
+                debug_record = {
+                    **record,
+                    **fields,
+                    "tone": final_tone,
+                    "tone_trimmed_llm_extracted": final_tone,
+                    "tone_llm_fused_with_acoustics": final_tone,
+                    "llm_fused_raw": "",
+                    "qwen_speech_tone_extraction": extraction,
+                }
                 f.write(json.dumps(output_record, ensure_ascii=False) + "\n")
                 fdebug.write(json.dumps(debug_record, ensure_ascii=False) + "\n")
                 stats["num_written"] += 1
-
                 if stats["num_written"] % 25 == 0:
-                    print(f"[OK] Written {stats['num_written']} MELD records")
+                    print(f"Written {stats['num_written']} MELD records")
+            if (
+                enable_timing
+                and run_qwen
+                and (offset // qwen_batch_size + 1) % timing_log_every == 0
+            ):
+                print(
+                    f"Qwen processed {offset + len(batch)} clips in {perf_counter() - qwen_start:.2f}s"
+                )
 
-            if model_llm is not None:
-                del model_llm
-                model_llm = None
-            if tokenizer_llm is not None:
-                del tokenizer_llm
-                tokenizer_llm = None
+        if run_qwen:
+            del model_llm, tokenizer_llm
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
                 torch.cuda.ipc_collect()
 
+    if enable_timing:
+        print(
+            f"Audio processing {qwen_start - start:.2f}s, extraction and writing {perf_counter() - qwen_start:.2f}s"
+        )
     print(f"Saved final training JSONL: {output_jsonl}")
     print(f"Saved skipped JSONL: {skipped_jsonl}")
     print(f"Saved wrong-tone skipped JSONL: {wrong_tone_jsonl}")
@@ -727,15 +440,28 @@ def annotate_meld_tone_from_final_audio(
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("train", "dev", "test"), default="train")
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output-root", type=Path)
+    parser.add_argument("--qwen-batch-size", type=int, default=1)
+    parser.add_argument(
+        "--skip-original-audio",
+        action="store_true",
+        help="Skip the second Flamingo pass on untrimmed audio",
+    )
+    parser.add_argument("--timing", action="store_true")
+    parser.add_argument("--timing-log-every", type=int, default=25)
+    args = parser.parse_args()
     annotate_meld_tone_from_final_audio(
-        input_jsonl=Path("meld_train_final_GOLD/meld_final_audio_for_tone_annotation.jsonl"),
-        output_root=Path("./MELD_GOLD_train_final_tone"),
-
-        use_flamingo=True,
-        flamingo_model_id="nvidia/audio-flamingo-next-think-hf",
-        use_tone_extractor_llm=True,
-        tone_extractor_model_id="Qwen/Qwen3-14B",
-
+        input_jsonl=args.input
+        or Path(f"meld_{args.split}_final_GOLD/meld_final_audio_for_tone_annotation.jsonl"),
+        output_root=args.output_root or Path(f"MELD_GOLD_{args.split}_final_tone"),
+        split=args.split,
         flamingo_max_new_tokens=2048,
         qwen_max_new_tokens=2048,
+        qwen_batch_size=args.qwen_batch_size,
+        run_original_audio_flamingo=not args.skip_original_audio,
+        enable_timing=args.timing,
+        timing_log_every=args.timing_log_every,
     )

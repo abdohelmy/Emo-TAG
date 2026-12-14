@@ -71,10 +71,7 @@ def extract_final_answer(text: str) -> str:
 
 
 def clean_tone_description(text: str) -> str:
-    text = extract_final_answer(text)
-
-    text = re.sub(r"^\[tone\]\s*:?", "", text, flags=re.IGNORECASE).strip()
-    text = re.sub(r"^tone\s*:?", "", text, flags=re.IGNORECASE).strip()
+    text = strip_tone_prefix(extract_final_answer(text))
 
     text = re.sub(
         r"from\s*<\|?[\d.]+\|?>s?\s*to\s*<\|?[\d.]+\|?>s?",
@@ -201,26 +198,7 @@ def is_wrong_tone_output(tone: str) -> bool:
     return x == "wrong tone"
 
 
-@torch.inference_mode()
-def extract_speech_tone_from_flamingo_raw_with_qwen(
-    flamingo_raw: str,
-    emotion: str,
-    model,
-    tokenizer,
-    max_new_tokens: int = 256,
-):
-    flamingo_raw = str(flamingo_raw or "").strip()
-    emotion = str(emotion or "").strip()
-
-    if not flamingo_raw:
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "empty_flamingo_raw",
-            "qwen_raw": "",
-        }
-
+def _format_extraction_prompt(tokenizer, flamingo_raw, emotion, *, meld=False):
     system_prompt = (
         "You are an affective and emotionally aware extraction model. "
         "Do not invent missing tone or speech."
@@ -254,30 +232,60 @@ Text:
 {flamingo_raw}
 """.strip()
 
+    # Preserve the extra line before the rules in the original MELD prompt.
+    if meld:
+        user_prompt = user_prompt.replace("\n\nRules:", "\n\n\nRules:", 1)
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
 
     try:
-        text = tokenizer.apply_chat_template(
+        return tokenizer.apply_chat_template(
             messages,
             tokenize=False,
             add_generation_prompt=True,
             enable_thinking=True,
         )
     except TypeError:
-        text = tokenizer.apply_chat_template(
+        return tokenizer.apply_chat_template(
             messages,
             tokenize=False,
             add_generation_prompt=True,
         )
 
-    model_inputs = tokenizer(
-        [text],
-        return_tensors="pt",
-    )
 
+def _failed_extraction(reason, raw=""):
+    return {"speech": "", "tone": "", "ok": False, "reason": reason, "qwen_raw": raw}
+
+
+def _parse_extraction(qwen_raw):
+    qwen_raw = qwen_raw.strip()
+    obj = _extract_first_json_object(qwen_raw)
+    if obj is None:
+        return _failed_extraction("qwen_output_not_valid_json", qwen_raw)
+    return {
+        "speech": _normalize_extracted_field(obj.get("speech")),
+        "tone": _normalize_extracted_field(obj.get("tone")),
+        "ok": True,
+        "reason": "ok",
+        "qwen_raw": qwen_raw,
+    }
+
+
+@torch.inference_mode()
+def _generate_extractions(prompts, model, tokenizer, max_new_tokens):
+    if len(prompts) == 1:
+        model_inputs = tokenizer(prompts, return_tensors="pt")
+    else:
+        side, pad = tokenizer.padding_side, tokenizer.pad_token
+        try:
+            tokenizer.padding_side = "left"
+            if tokenizer.pad_token_id is None:
+                tokenizer.pad_token = tokenizer.eos_token
+            model_inputs = tokenizer(prompts, return_tensors="pt", padding=True)
+        finally:
+            tokenizer.padding_side, tokenizer.pad_token = side, pad
     model_inputs = {k: v.to(model.device) for k, v in model_inputs.items()}
 
     generated_ids = model.generate(
@@ -289,35 +297,59 @@ Text:
         top_k=20,
     )
 
-    completion_ids = [
-        output_ids[len(input_ids) :]
-        for input_ids, output_ids in zip(model_inputs["input_ids"], generated_ids)
-    ]
+    # All rows start generating after the full padded prompt width.
+    completions = generated_ids[:, model_inputs["input_ids"].shape[1] :]
+    decoded = tokenizer.batch_decode(
+        completions, skip_special_tokens=True, clean_up_tokenization_spaces=False
+    )
+    if len(decoded) != len(prompts):
+        raise ValueError("Qwen returned an unexpected number of completions")
+    return [_parse_extraction(text) for text in decoded]
 
-    qwen_raw = tokenizer.batch_decode(
-        completion_ids,
-        skip_special_tokens=True,
-        clean_up_tokenization_spaces=False,
-    )[0].strip()
 
-    obj = _extract_first_json_object(qwen_raw)
+def extract_speech_tone_from_flamingo_raw_with_qwen(
+    flamingo_raw: str,
+    emotion: str,
+    model,
+    tokenizer,
+    max_new_tokens: int = 256,
+):
+    raw = str(flamingo_raw or "").strip()
+    if not raw:
+        return _failed_extraction("empty_flamingo_raw")
+    prompt = _format_extraction_prompt(tokenizer, raw, str(emotion or "").strip())
+    return _generate_extractions([prompt], model, tokenizer, max_new_tokens)[0]
 
-    if not isinstance(obj, dict):
-        return {
-            "speech": "",
-            "tone": "",
-            "ok": False,
-            "reason": "qwen_output_not_valid_json",
-            "qwen_raw": qwen_raw,
-        }
 
-    speech = _normalize_extracted_field(obj.get("speech", ""))
-    tone = _normalize_extracted_field(obj.get("tone", ""))
+def extract_meld_tones(items, model, tokenizer, max_new_tokens):
+    """Keep the original row order, including empty inputs and failed generations."""
+    results = [_failed_extraction("empty_flamingo_raw") for _ in items]
+    prompts = {}
+    for i, (raw, emotion) in enumerate(items):
+        raw = str(raw or "").strip()
+        if not raw:
+            continue
+        try:
+            prompts[i] = _format_extraction_prompt(
+                tokenizer, raw, str(emotion or "").strip(), meld=True
+            )
+        except Exception as exc:
+            results[i] = {**_failed_extraction("exception"), "error": str(exc)}
 
-    return {
-        "speech": speech,
-        "tone": tone,
-        "ok": True,
-        "reason": "ok",
-        "qwen_raw": qwen_raw,
-    }
+    if len(prompts) > 1:
+        try:
+            outputs = _generate_extractions(
+                list(prompts.values()), model, tokenizer, max_new_tokens
+            )
+            for i, output in zip(prompts, outputs):
+                results[i] = output
+            return results
+        except Exception as exc:
+            print(f"Qwen batch failed, retrying individually ({exc})")
+
+    for i, prompt in prompts.items():
+        try:
+            results[i] = _generate_extractions([prompt], model, tokenizer, max_new_tokens)[0]
+        except Exception as exc:
+            results[i] = {**_failed_extraction("exception"), "error": str(exc)}
+    return results

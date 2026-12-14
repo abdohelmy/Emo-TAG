@@ -1,5 +1,6 @@
 """Clean MELD utterances and write the records consumed by annotate_meld_tone.py."""
 
+import argparse
 import json
 import re
 import subprocess
@@ -31,6 +32,7 @@ from emote.preprocessing import (
     make_safe_id,
     merge_intervals,
     safe_float,
+    trim_grid,
     write_temp_wav,
     write_wav,
 )
@@ -46,8 +48,6 @@ def get_span_from_intervals(intervals):
     intervals = sorted(intervals, key=lambda x: x["start"])
     return round(intervals[0]["start"], 3), round(intervals[-1]["end"], 3)
 
-
-# Text matching helpers
 
 def token_overlap_stats(chunk_text: str, target_text: str):
     chunk_tokens = tokenize_text(chunk_text)
@@ -238,8 +238,6 @@ def full_utterance_whisper_acceptance_check(
     }
 
 
-# MELD metadata parsing
-
 def read_meld_csv(csv_path: Path, split_name: str):
     df = pd.read_csv(csv_path)
     df.columns = [str(c).strip() for c in df.columns]
@@ -301,8 +299,6 @@ def collect_meld_items(meld_csv_root: Path):
     return all_items
 
 
-# MELD media lookup
-
 def build_media_stem_index(media_root: Path):
     exts = {".wav", ".mp3", ".flac", ".m4a", ".mp4", ".avi", ".mov", ".mkv"}
     index = defaultdict(list)
@@ -341,8 +337,6 @@ def find_meld_media_path(item, media_index):
     return None
 
 
-# Audio extraction / loading
-
 def extract_audio_to_wav(
     source_media: Path,
     out_wav: Path,
@@ -373,8 +367,6 @@ def extract_audio_to_wav(
     except subprocess.CalledProcessError:
         return False
 
-
-# rVADfast VAD
 
 def load_rvadfast_vad():
     """
@@ -602,8 +594,6 @@ def get_speech_timestamps_vad_backend(
     raise ValueError(f"Unsupported VAD backend in vad_state: {backend!r}")
 
 
-# Whisper / WhisperX
-
 def transcribe_audio_whisper(
     wav_path: Path,
     whisper_model,
@@ -693,9 +683,6 @@ def align_known_utterance_text_with_whisperx(
     )
 
     return aligned
-
-
-# Chunk selection
 
 
 def score_audio_interval_against_target(
@@ -915,16 +902,9 @@ def maybe_trim_chunk_boundaries_with_whisper(
     start_sec = safe_float(start_sec, 0.0)
     end_sec = safe_float(end_sec, 0.0)
 
-    def _make_trim_grid(max_trim_sec: float):
-        max_trim_sec = max(0.0, safe_float(max_trim_sec, 0.0))
-        base = [0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50]
-        grid = [x for x in base if x <= max_trim_sec + 1e-9]
-        if max_trim_sec > 0 and all(abs(max_trim_sec - x) > 1e-6 for x in grid):
-            grid.append(max_trim_sec)
-        return sorted(set(round(x, 3) for x in grid if x > 0))
-
-    head_grid = _make_trim_grid(head_trim_sec)
-    tail_grid = _make_trim_grid(tail_trim_sec)
+    steps = (0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50)
+    head_grid = trim_grid(head_trim_sec, steps)
+    tail_grid = trim_grid(tail_trim_sec, steps)
 
     debug = {
         "enabled": bool(enable_head_trim or enable_tail_trim),
@@ -1305,9 +1285,6 @@ def select_target_chunks(
             })
 
     return selected, rejected, chunk_debug
-
-
-# Pause/laughter acoustic classification
 
 
 def classify_pause_or_laughter_acoustically(
@@ -1814,8 +1791,6 @@ def decide_meld_hybrid_cleaning_mode(
     }
 
 
-# Cleaning audio builders
-
 def crop_continuous_audio_from_selected_span(
     y_full: np.ndarray,
     sr: int,
@@ -1972,8 +1947,6 @@ def accept_full_utterance_audio(
     }
 
 
-# Verification
-
 def verify_cleaned_audio_matches_utterance(
     cleaned_wav_path: Path,
     utterance_text: str,
@@ -2007,8 +1980,6 @@ def verify_cleaned_audio_matches_utterance(
         "cleaned_matched_tokens": overlap["matched_tokens"],
     }
 
-
-# Optional WhisperX refinement
 
 def refine_rebuilt_audio_with_alignment(
     rebuilt_wav_path: Path,
@@ -2145,8 +2116,6 @@ def refine_rebuilt_audio_with_alignment(
         },
     }
 
-
-# Main MELD audio-building pipeline
 
 def build_meld_final_audio_files(
     meld_csv_root: Path,
@@ -2964,21 +2933,24 @@ def build_meld_final_audio_files(
 if __name__ == "__main__":
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("train", "dev", "test"), default="train")
+    parser.add_argument("--csv-root", type=Path, default=Path("MELD/MELD.Raw"))
+    parser.add_argument("--media-root", type=Path, help="Directory containing clips for this split only")
+    parser.add_argument("--output-root", type=Path)
+    args = parser.parse_args()
+    media_dirs = {"train": "train_splits", "dev": "dev_splits_complete", "test": "output_repeated_splits_test"}
     build_meld_final_audio_files(
-        meld_csv_root=Path("./MELD/MELD.Raw"),
-        meld_media_root=Path("./MELD/MELD.Raw/train_splits"),
-        output_root=Path("./meld_train_final_GOLD"),
+        meld_csv_root=args.csv_root,
+        meld_media_root=args.media_root or args.csv_root / media_dirs[args.split],
+        output_root=args.output_root or Path(f"meld_{args.split}_final_GOLD"),
         sr=16000,
 
         allowed_emotions=None,
-        allowed_splits=("train",),
+        allowed_splits=(args.split,),
         max_samples=None,
         skip_bad_emotions=True,
 
-        # VAD
-        # Options:
-        #   "silero" -> uses Silero VAD and vad_threshold
-        #   "rvad"   -> uses rVADfast; vad_threshold is ignored
         vad_backend="rvad",
         vad_threshold=0.25,
         min_speech_duration_ms=60,
@@ -2989,14 +2961,12 @@ if __name__ == "__main__":
         rvad_acoustic_gap_merge_min_ms=30,
         silero_use_onnx=False,
 
-        # recall-aware chunk selection
         whisper_model_name="large-v3",
         min_chunk_sec=0.20,
         min_chunk_precision=0.55,
         min_chunk_recall=0.25,
         min_chunk_substring_similarity=0.60,
 
-        # post-selection asymmetric padding and one-pass head/tail repair
         use_asymmetric_padding=True,
         selected_left_pad_sec=0.06,
         selected_right_pad_sec=0.02,
@@ -3009,14 +2979,12 @@ if __name__ == "__main__":
         trim_similarity_drop_tolerance=0.05,
         trim_f1_drop_tolerance=0.05,
 
-        # selected-text coverage / fragmentation checks
         min_selection_recall=0.55,
         min_selection_f1=0.45,
         min_selection_similarity=0.55,
         fragmented_coverage_threshold=0.45,
         fragmented_min_recall=0.65,
 
-        # hybrid cleaning
         inner_remove_sec_threshold=0.25,
         non_speech_min_gap_sec=0.08,
         continuous_left_pad_sec=0.04,
@@ -3024,7 +2992,6 @@ if __name__ == "__main__":
         chunk_merge_gap_sec=0.0,
         chunk_silence_between_segments_sec=0.0,
 
-        # verify cleaned audio
         min_final_similarity=0.60,
         min_final_f1=0.45,
         min_final_recall=0.50,

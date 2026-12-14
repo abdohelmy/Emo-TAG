@@ -1,10 +1,13 @@
 """Add tone descriptions to cleaned IEMOCAP utterances and write training targets."""
 
+import argparse
 import json
 from pathlib import Path
 
 import torch
 
+from emote.iemocap import select_records
+from emote.preprocessing import iter_records
 from emote.tone import (
     disabled_acoustic_features,
     extract_speech_tone_from_flamingo_raw_with_qwen,
@@ -14,8 +17,6 @@ from emote.tone import (
     load_tone_extractor_llm,
     strip_tone_prefix,
 )
-
-# Target formatting
 
 
 def build_target_text(event, timestamp_mode: str = "final_audio"):
@@ -38,30 +39,6 @@ def build_target_text(event, timestamp_mode: str = "final_audio"):
     return text
 
 
-# Main tone annotation pipeline
-
-def read_jsonl(path: Path):
-    rows = []
-    if path is None or not Path(path).exists():
-        return rows
-    with Path(path).open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            rows.append(json.loads(line))
-    return rows
-
-
-def load_jsonl_by_id(path: Path):
-    out = {}
-    for row in read_jsonl(path):
-        row_id = row.get("id")
-        if row_id is not None:
-            out[str(row_id)] = row
-    return out
-
-
 def ensure_event_from_record(record: dict):
     """Reconstruct the event from top-level fields for older audio manifests."""
     event = dict(record.get("event") or {})
@@ -78,7 +55,7 @@ def ensure_event_from_record(record: dict):
         "speaker_code": record.get("speaker_code", ""),
         "utterance": record.get("utterance", ""),
         "emotion": record.get("emotion", ""),
-        "tone": "[tone]: pending tone annotation",
+        "tone": record.get("tone") or "[tone]: pending tone annotation",
         "speech_start_final_audio": record.get("speech_start_final_audio", 0.0),
         "speech_end_final_audio": record.get("speech_end_final_audio", record.get("duration", 0.0)),
         "speech_start_window_audio": record.get("speech_start_window_audio", 0.0),
@@ -96,17 +73,14 @@ def annotate_iemocap_tones(
     audio_debug_jsonl: Path | None = None,
     max_samples: int | None = None,
 
-    # Flamingo tone description
     use_flamingo: bool = True,
     flamingo_model_id: str = "nvidia/audio-flamingo-next-think-hf",
     generate_source_window_flamingo_audit: bool = True,
 
-    # Qwen extraction from Flamingo
     use_tone_extractor_llm: bool = True,
     tone_extractor_model_id: str = "Qwen/Qwen3-14B",
     qwen_max_new_tokens: int = 512,
 
-    # output names
     final_jsonl_name: str | None = None,
     final_debug_jsonl_name: str | None = None,
     wrong_tone_jsonl_name: str | None = None,
@@ -125,7 +99,7 @@ def annotate_iemocap_tones(
     output_debug_jsonl = output_root / final_debug_jsonl_name
     output_wrong_tone_jsonl = output_root / wrong_tone_jsonl_name
 
-    records = read_jsonl(audio_ready_jsonl)
+    records = list(select_records(iter_records(audio_ready_jsonl), split))
     if max_samples is not None:
         records = records[:max_samples]
 
@@ -137,7 +111,13 @@ def annotate_iemocap_tones(
         guessed = Path(str(audio_ready_jsonl).replace("_audio_ready_for_tone.jsonl", "_audio_cleaning_debug.jsonl"))
         audio_debug_jsonl = guessed if guessed.exists() else None
 
-    audio_debug_by_id = load_jsonl_by_id(audio_debug_jsonl) if audio_debug_jsonl else {}
+    audio_debug_by_id = {}
+    if audio_debug_jsonl and Path(audio_debug_jsonl).is_file():
+        ids = {str(record.get("id")) for record in records}
+        audio_debug_by_id = {
+            str(row["id"]): row for row in iter_records(audio_debug_jsonl)
+            if row.get("id") is not None and str(row["id"]) in ids
+        }
 
     stats = {
         "num_input": len(records),
@@ -147,7 +127,6 @@ def annotate_iemocap_tones(
         "num_written": 0,
     }
 
-    # First pass: Flamingo only.
     if use_flamingo:
         print("Loading Flamingo...")
         flamingo_model, flamingo_processor = load_flamingo_next(model_id=flamingo_model_id)
@@ -155,6 +134,7 @@ def annotate_iemocap_tones(
         flamingo_model, flamingo_processor = None, None
 
     pending_qwen_records = []
+    acoustic_features, acoustic_summary = disabled_acoustic_features()
 
     for i, record in enumerate(records):
         sample_id = str(record.get("id", f"sample_{i}"))
@@ -163,7 +143,7 @@ def annotate_iemocap_tones(
         final_audio_path = Path(record.get("audio_path") or event.get("trimmed_wav") or "")
         source_wav_path = Path(record.get("window_audio_path") or event.get("window_audio_path") or "")
 
-        if not final_audio_path.exists():
+        if not final_audio_path.is_file():
             print(f"[SKIP] Missing final audio for tone annotation: {final_audio_path}")
             continue
 
@@ -181,7 +161,7 @@ def annotate_iemocap_tones(
                 tone_trimmed_flamingo = "unclear vocal tone"
                 flamingo_raw_trimmed = ""
 
-            if generate_source_window_flamingo_audit and source_wav_path.exists():
+            if generate_source_window_flamingo_audit and source_wav_path.is_file():
                 try:
                     tone_original_flamingo_cleaned, flamingo_raw_original = generate_flamingo_tone(
                         audio_path=source_wav_path,
@@ -202,21 +182,15 @@ def annotate_iemocap_tones(
             tone_original_flamingo_cleaned = "not generated"
             flamingo_raw_original = ""
 
-        # Parselmouth is disabled here.
-        acoustic_features, acoustic_summary = disabled_acoustic_features()
-
         pending_qwen_records.append({
             "record": record,
             "event": event,
             "sample_id": sample_id,
             "final_audio_path": str(final_audio_path),
-            "source_wav_path": str(source_wav_path),
             "flamingo_raw_trimmed": flamingo_raw_trimmed,
             "tone_trimmed_flamingo": tone_trimmed_flamingo,
             "flamingo_raw_original": flamingo_raw_original,
             "tone_original_flamingo_cleaned": tone_original_flamingo_cleaned,
-            "acoustic_features": acoustic_features,
-            "acoustic_summary": acoustic_summary,
         })
 
         if (i + 1) % 25 == 0:
@@ -235,7 +209,6 @@ def annotate_iemocap_tones(
         torch.cuda.empty_cache()
         torch.cuda.ipc_collect()
 
-    # Second pass: Qwen only.
     if use_tone_extractor_llm:
         print("Loading Qwen tone extractor LLM...")
         model_llm, tokenizer_llm = load_tone_extractor_llm(model_id=tone_extractor_model_id)
@@ -320,9 +293,8 @@ def annotate_iemocap_tones(
             event["flamingo_raw_original"] = pending["flamingo_raw_original"]
             event["tone_original_llm_extracted"] = "not generated"
 
-            # Parselmouth disabled placeholders.
-            event["parselmouth_features"] = pending["acoustic_features"]
-            event["parselmouth_acoustic_summary"] = pending["acoustic_summary"]
+            event["parselmouth_features"] = acoustic_features
+            event["parselmouth_acoustic_summary"] = acoustic_summary
             event["tone_llm_fused_with_acoustics"] = "not used"
             event["llm_fused_raw"] = ""
 
@@ -338,10 +310,6 @@ def annotate_iemocap_tones(
                 )
             else:
                 event["alternative_text_original_clip_timestamps"] = None
-
-            # Acoustic tone disabled.
-            acoustic_tone = ""
-            acoustic_tone_raw = ""
 
             qwen_acoustic_tone_extraction = {
                 "tone": "",
@@ -359,7 +327,7 @@ def annotate_iemocap_tones(
                 "alternative_original_timeline_target": event["alternative_text_original_clip_timestamps"],
                 "qwen_extracted_speech": extracted_speech_from_flamingo,
                 "qwen_extracted_tone": strip_tone_prefix(extracted_tone_from_flamingo),
-                "acoustic_tone": strip_tone_prefix(acoustic_tone),
+                "acoustic_tone": "",
             }
 
             debug_record = dict(audio_debug_by_id.get(sample_id, {}))
@@ -378,10 +346,10 @@ def annotate_iemocap_tones(
                 "tone_original_flamingo_cleaned": pending["tone_original_flamingo_cleaned"],
                 "qwen_speech_tone_extraction": qwen_extraction,
                 "qwen_acoustic_tone_extraction": qwen_acoustic_tone_extraction,
-                "acoustic_features": pending["acoustic_features"],
-                "acoustic_summary": pending["acoustic_summary"],
-                "acoustic_tone": strip_tone_prefix(acoustic_tone),
-                "acoustic_tone_raw": acoustic_tone_raw,
+                "acoustic_features": acoustic_features,
+                "acoustic_summary": acoustic_summary,
+                "acoustic_tone": "",
+                "acoustic_tone_raw": "",
                 "tone_annotation_status": "done",
             })
 
@@ -415,8 +383,12 @@ def annotate_iemocap_tones(
 
 
 if __name__ == "__main__":
-    output_root = Path("iemocap_final_Gold")
-    split = "train"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("train", "test", "all"), default="train")
+    parser.add_argument("--output-root", type=Path, default=Path("iemocap_final_Gold"))
+    args = parser.parse_args()
+    output_root = args.output_root
+    split = args.split
 
     annotate_iemocap_tones(
         audio_ready_jsonl=output_root / f"iemocap_{split}_audio_ready_for_tone.jsonl",

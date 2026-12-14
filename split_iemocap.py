@@ -1,8 +1,11 @@
 """Split IEMOCAP JSONL annotations, reserving Session 05 for testing."""
+
 import argparse
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from emote.iemocap import record_partition
 
 
 def split(source, train, test):
@@ -12,10 +15,21 @@ def split(source, train, test):
         path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=train.parent) as a, TemporaryDirectory(dir=test.parent) as b:
         training, testing = Path(a) / "train", Path(b) / "test"
-        with source.open(encoding="utf-8") as rows, training.open("w", encoding="utf-8") as tr, testing.open("w", encoding="utf-8") as te:
+        with (
+            source.open(encoding="utf-8") as rows,
+            training.open("w", encoding="utf-8") as tr,
+            testing.open("w", encoding="utf-8") as te,
+        ):
             for line in rows:
                 if line.strip():
-                    dest = te if json.loads(line).get("id", "").startswith("Ses05") else tr
+                    row = json.loads(line)
+                    partition = "test" if record_partition(row) == "test" else "train"
+                    dest = te if partition == "test" else tr
+                    if "split" in row:
+                        row["split"] = partition
+                        if isinstance(row.get("event"), dict):
+                            row["event"]["split"] = partition
+                        line = json.dumps(row, ensure_ascii=False)
                     dest.write(line.rstrip("\n") + "\n")
         training.replace(train)
         testing.replace(test)
