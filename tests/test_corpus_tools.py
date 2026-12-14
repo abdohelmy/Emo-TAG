@@ -7,11 +7,11 @@ import pytest
 import soundfile as sf
 import torch
 
-from emote.iemocap import select_records
-from emote.preprocessing import trim_grid
-from emote.tone import extract_meld_tones
-from prepare_iemocap_audio import collect_iemocap_items
-from split_iemocap import split
+from preprocessing.common.io import trim_grid
+from preprocessing.common.tone import extract_meld_tones
+from preprocessing.iemocap.prepare_audio import collect_iemocap_items
+from preprocessing.iemocap.sessions import select_records
+from preprocessing.iemocap.split import split
 
 
 def test_iemocap_split_from_session_to_jsonl(tmp_path):
@@ -79,7 +79,7 @@ def test_qwen_preserves_row_order_and_restores_padding(batch_failure):
 
 
 def test_meld_keeps_gold_transcript_and_logs_rejected_tones(tmp_path, monkeypatch):
-    meld = pytest.importorskip("annotate_meld_tone")
+    meld = pytest.importorskip("preprocessing.meld.annotate_tone")
     source = tmp_path / "in.jsonl"
     source.write_text(
         "".join(
@@ -136,7 +136,7 @@ def test_meld_keeps_gold_transcript_and_logs_rejected_tones(tmp_path, monkeypatc
 
 def test_acoustic_jsonl_and_alignment(tmp_path, monkeypatch):
     praat = pytest.importorskip("parselmouth")
-    import extract_acoustic_features as extractor
+    from preprocessing import extract_acoustic_features as extractor
 
     source, output = tmp_path / "raw.jsonl", tmp_path / "measurements.jsonl"
     sf.write(tmp_path / "tone.wav", 0.2 * np.sin(2 * np.pi * 220 * np.arange(16000) / 16000), 16000)
@@ -175,8 +175,8 @@ def test_acoustic_jsonl_and_alignment(tmp_path, monkeypatch):
 
 
 def test_meld_measures_pitch_and_amplitude_perturbation(tmp_path):
-    meld = pytest.importorskip("annotate_meld_tone")
-    from emote.acoustics import extract_features
+    meld = pytest.importorskip("preprocessing.meld.annotate_tone")
+    from preprocessing.common.acoustics import extract_features
 
     t = np.arange(32000) / 16000
     amplitude = 0.2 + 0.08 * np.sin(2 * np.pi * 5 * t)
@@ -190,7 +190,7 @@ def test_meld_measures_pitch_and_amplitude_perturbation(tmp_path):
 
 
 def test_iemocap_annotation_filters_an_older_mixed_file(tmp_path):
-    from annotate_iemocap_tone import annotate_iemocap_tones
+    from preprocessing.iemocap.annotate_tone import annotate_iemocap_tones
 
     source = tmp_path / "old.jsonl"
     audio = tmp_path / "clip.wav"

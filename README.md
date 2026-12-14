@@ -12,7 +12,7 @@ M-TAG fine-tunes Qwen2-Audio or Qwen2.5-Omni to recognize emotion in speech. By 
 - **`TARGET_MODE`** controls what the model writes. Do you want a transcript and a description of the speaker’s tone, or just the emotion and when it occurs?
 - **`LOSS_MODE`** controls how the model learns. You can train on the whole answer, give extra weight to specific predictions, or train only on labels and time boundaries.
 
-[First run](#first-run) · [Target formats](#target-formats) · [Loss modes](#loss-modes) · [Training settings](#training-settings) · [Data preparation](#data-preparation) · [Evaluation](#evaluation) · [GRPO](#grpo)
+[First run](#first-run) · [Project layout](#project-layout) · [Target formats](#target-formats) · [Loss modes](#loss-modes) · [Training settings](#training-settings) · [Data preparation](#data-preparation) · [Evaluation](#evaluation) · [GRPO](#grpo)
 
 ## First run
 
@@ -54,21 +54,35 @@ The trainer reads `jsonl_path` and `audio_root` relative to the working director
 
 ### 3. Submit the job
 
-[run_mtag_nvidia.sh](run_mtag_nvidia.sh) requests one A40. Adjust the Slurm account, partition, and GPU type for your cluster, then submit the job.
+[run_mtag_nvidia.sh](scripts/run_mtag_nvidia.sh) requests one A40. Adjust the Slurm account, partition, and GPU type for your cluster, then submit the job.
 
 ```bash
 mkdir -p logs
 export TRAIN_CONFIG="$PWD/data/train.json"
 export EVAL_CONFIG="$PWD/data/dev.json"
-sbatch run_mtag_nvidia.sh
+sbatch scripts/run_mtag_nvidia.sh
 ```
 
-The examples below reuse those paths. If you skip the exports, the script uses [train_datasets.json](train_datasets.json) and [eval_datasets.json](eval_datasets.json) from the original experiments. Keep only the entries you need. Each entry counts, so the two `MELD_multiple` entries load the same clips twice.
+The examples below reuse those paths. If you skip the exports, the script uses [train_datasets.json](configs/train_datasets.json) and [eval_datasets.json](configs/eval_datasets.json) from the original experiments. Keep only the entries you need. Each entry counts, so the two `MELD_multiple` entries load the same clips twice.
 
-- **No validation set yet?** Run `RUN_DEVSET_EVAL=false sbatch run_mtag_nvidia.sh`.
-- **Using two GPUs?** Run `sbatch --gres=gpu:a40:2 run_mtag_nvidia.sh`. The script starts one process per visible GPU.
+- **No validation set yet?** Run `RUN_DEVSET_EVAL=false sbatch scripts/run_mtag_nvidia.sh`.
+- **Using two GPUs?** Run `sbatch --gres=gpu:a40:2 scripts/run_mtag_nvidia.sh`. The script starts one process per visible GPU.
 
 Check the job output in `logs/` for the number of clips loaded and skipped. `missing_media` usually means a path is wrong. `target_conversion_failed` means the trainer couldn’t build the requested answer from the annotation.
+
+## Project layout
+
+The two training commands are `python train_mtag.py` and `python train_grpo.py`. For preprocessing and evaluation, run modules from the project root with `python -m`. For example, `python -m preprocessing.meld.prepare_audio --help` shows the MELD input options.
+
+| Task | Start here |
+| --- | --- |
+| Choose datasets | [configs/](configs/) holds the train and evaluation manifests, audio model settings and GRPO configuration. |
+| Request GPUs | [scripts/](scripts/) contains the Slurm launchers. Start with [run_mtag_nvidia.sh](scripts/run_mtag_nvidia.sh). |
+| Prepare a corpus | [preprocessing/](preprocessing/) groups cleaning and tone annotation by corpus. [common/](preprocessing/common/) contains the audio and alignment helpers. |
+| Combine clips | [preprocessing/multispan/](preprocessing/multispan/) handles sampling, speaker tags, pauses, overlaps and timestamp shifts. |
+| Change training behavior | [training/mtag/](training/mtag/) handles M-TAG and SFT. [training/grpo/](training/grpo/) handles reinforcement learning. |
+| Edit prompts and scoring | [shared/](shared/) contains prompts, timestamp handling, metrics and experiment tracking. |
+| Evaluate a saved model | [evaluation/](evaluation/) contains the checkpoint, baseline and audio model evaluators. |
 
 ## Target formats
 
@@ -88,9 +102,9 @@ For example, `TARGET_MODE=timestamp_emotion` turns the reply into `from <|0.00|>
 <details>
 <summary>Emotion labels and prompt overrides</summary>
 
-The emotion loss compares `anger`, `disgust`, `excitement`, `fear`, `frustration`, `happiness`, `neutral`, `sadness`, and `surprise`. The [label map](emote/config.py) and [target conversion](emote/annotations.py) determine which of these appear in the training answers. For example, `joy`, `happy`, and `excitement` all become `happiness`.
+The emotion loss compares `anger`, `disgust`, `excitement`, `fear`, `frustration`, `happiness`, `neutral`, `sadness`, and `surprise`. The [label map](training/mtag/config.py) and [target conversion](training/mtag/annotations.py) determine which of these appear in the training answers. For example, `joy`, `happy`, and `excitement` all become `happiness`.
 
-Each mode has a [system and user prompt](emote/prompts.py). To override one, use the mode name in uppercase followed by `_SYSTEM_PROMPT` or `_USER_PROMPT`. For example, set `SPEECH_EMOTION_USER_PROMPT` to change what you ask the model in `speech_emotion` mode.
+Each mode has a [system and user prompt](shared/prompts.py). To override one, use the mode name in uppercase followed by `_SYSTEM_PROMPT` or `_USER_PROMPT`. For example, set `SPEECH_EMOTION_USER_PROMPT` to change what you ask the model in `speech_emotion` mode.
 
 </details>
 
@@ -114,14 +128,14 @@ SFT trains on every token in the answer, including any labels and timestamps. M-
 Changing `LOSS_MODE` leaves the output format alone. For example, `sft` still trains the model to write timestamps if they’re in the answer. To compare SFT with M-TAG, submit these two jobs with the same data and target format.
 
 ```bash
-LOSS_MODE=sft sbatch run_mtag_nvidia.sh
-LOSS_MODE=sft_emotion_timestamp sbatch run_mtag_nvidia.sh
+LOSS_MODE=sft sbatch scripts/run_mtag_nvidia.sh
+LOSS_MODE=sft_emotion_timestamp sbatch scripts/run_mtag_nvidia.sh
 ```
 
 **No timestamps in your data?** Pair `speech_emotion` with `sft`, `sft_emotion`, or `emotion`. Changing only `TARGET_MODE` leaves the batch file’s timestamp loss enabled, which the trainer rejects.
 
 ```bash
-TARGET_MODE=speech_emotion LOSS_MODE=sft_emotion sbatch run_mtag_nvidia.sh
+TARGET_MODE=speech_emotion LOSS_MODE=sft_emotion sbatch scripts/run_mtag_nvidia.sh
 ```
 
 **Running without SFT?** The default schedule gives both auxiliary losses zero weight for the first two epochs. That leaves no learning signal for `emotion`, `timestamp`, or `emotion_timestamp` during that time. To train on labels and boundaries at full weight from the first step, run this job.
@@ -130,7 +144,7 @@ TARGET_MODE=speech_emotion LOSS_MODE=sft_emotion sbatch run_mtag_nvidia.sh
 LOSS_MODE=emotion_timestamp \
 MULTI_SPAN_AUX_LOSS_DISABLED_EPOCHS=0 \
 MULTI_SPAN_AUX_LOSS_RAMP_EPOCHS=0 \
-sbatch run_mtag_nvidia.sh
+sbatch scripts/run_mtag_nvidia.sh
 ```
 
 <details>
@@ -144,10 +158,10 @@ Without environment overrides, `python train_mtag.py` uses `speech_emotion`, `sf
 
 ## Training settings
 
-The defaults below come from [run_mtag_nvidia.sh](run_mtag_nvidia.sh). In `export LEARNING_RATE="${LEARNING_RATE:-1e-4}"`, the value after `:-` is the default. Change it in the file or override it for one job. This example trains Omni 3B for ten epochs at half the usual learning rate.
+The defaults below come from [run_mtag_nvidia.sh](scripts/run_mtag_nvidia.sh). In `export LEARNING_RATE="${LEARNING_RATE:-1e-4}"`, the value after `:-` is the default. Change it in the file or override it for one job. This example trains Omni 3B for ten epochs at half the usual learning rate.
 
 ```bash
-BACKBONE=qwen2.5-omni-3b NUM_TRAIN_EPOCHS=10 LEARNING_RATE=5e-5 sbatch run_mtag_nvidia.sh
+BACKBONE=qwen2.5-omni-3b NUM_TRAIN_EPOCHS=10 LEARNING_RATE=5e-5 sbatch scripts/run_mtag_nvidia.sh
 ```
 
 ### Model and batch size
@@ -173,7 +187,7 @@ With the defaults, one GPU processes 8 clips per optimizer update. Two GPUs proc
 
 With the default M-TAG settings, the first two epochs train on SFT alone. Over the next five epochs, the emotion weight rises from `0.5` to `1.0` and each timestamp weight rises from `0.25` to `1.0`. This applies even to clips with just one utterance.
 
-The [trainer](emote/trainer.py) averages SFT over answer tokens. For each auxiliary loss, it adds up the contributions from all spans in a clip and then averages across clips. A clip with three utterances therefore contributes three emotion terms.
+The [trainer](training/mtag/trainer.py) averages SFT over answer tokens. For each auxiliary loss, it adds up the contributions from all spans in a clip and then averages across clips. A clip with three utterances therefore contributes three emotion terms.
 
 | Setting | Default | What to change |
 | --- | --- | --- |
@@ -237,7 +251,7 @@ Timestamp prediction reuses the masked input when both losses select the same cl
 `LOGGING_STEPS=10` logs training statistics every ten optimizer updates. To enable W&B, install `wandb`, supply `WANDB_API_KEY` through the job environment, and change `REPORT_TO` from `none` to `wandb`. A blank or missing key skips tracking.
 
 ```bash
-REPORT_TO=wandb WANDB_PROJECT=emote-mtag WANDB_RUN_NAME=full-mtag sbatch run_mtag_nvidia.sh
+REPORT_TO=wandb WANDB_PROJECT=emote-mtag WANDB_RUN_NAME=full-mtag sbatch scripts/run_mtag_nvidia.sh
 ```
 
 Set `WANDB_ENTITY` to log to a team and `WANDB_DIR` to change the local log directory. `WANDB_MODE` accepts `online`, `offline`, or `disabled`.
@@ -248,19 +262,19 @@ Start with the recordings and transcripts for your corpus. The first step locate
 
 | Corpus | Prepare the recordings | Add tone and emotion annotations |
 | --- | --- | --- |
-| IEMOCAP | [Check speaker boundaries and transcripts](prepare_iemocap_audio.py) | [Annotate the cleaned utterances](annotate_iemocap_tone.py) |
-| MELD | [Locate speech and align it with dialogue text](prepare_meld_audio.py) | [Annotate the selected clips](annotate_meld_tone.py) |
-| MAFW / DFEW | [Extract speech from video](prepare_mafw_dfew_audio.py) | [Check transcripts and annotate delivery](annotate_mafw_dfew_tone.py) |
-| EmoV-DB | [prepare_emovdb.py](prepare_emovdb.py) | Same script |
-| MER | [prepare_mer.py](prepare_mer.py) | Same script |
+| IEMOCAP | [Check speaker boundaries and transcripts](preprocessing/iemocap/prepare_audio.py) | [Annotate the cleaned utterances](preprocessing/iemocap/annotate_tone.py) |
+| MELD | [Locate speech and align it with dialogue text](preprocessing/meld/prepare_audio.py) | [Annotate the selected clips](preprocessing/meld/annotate_tone.py) |
+| MAFW / DFEW | [Extract speech from video](preprocessing/mafw_dfew/prepare_audio.py) | [Check transcripts and annotate delivery](preprocessing/mafw_dfew/annotate_tone.py) |
+| EmoV-DB | [prepare_emovdb.py](preprocessing/prepare_emovdb.py) | Same script |
+| MER | [prepare_mer.py](preprocessing/prepare_mer.py) | Same script |
 
 ### IEMOCAP and MELD
 
 For IEMOCAP, place `IEMOCAP/IEMOCAP_full_release` under the repository root or pass its location to `--iemocap-root` in the first command.
 
 ```bash
-python prepare_iemocap_audio.py --split train
-python annotate_iemocap_tone.py --split train
+python -m preprocessing.iemocap.prepare_audio --split train
+python -m preprocessing.iemocap.annotate_tone --split train
 ```
 
 Training uses Sessions 1–4. To prepare Session 5, use `--split test` in both commands. Use `--split all` for a combined file. Older files named `train` may include Session 5, so check the IDs before using them for training.
@@ -270,8 +284,8 @@ The second command writes `iemocap_final_Gold/iemocap_train_GOLD_tone.jsonl`. Us
 For MELD, the default training paths are `MELD/MELD.Raw/train_sent_emo.csv` and `MELD/MELD.Raw/train_splits/`. If you change `--media-root`, point it at just one split. MELD reuses clip names across splits.
 
 ```bash
-python prepare_meld_audio.py --split train
-python annotate_meld_tone.py --split train --qwen-batch-size 14 --skip-original-audio --timing
+python -m preprocessing.meld.prepare_audio --split train
+python -m preprocessing.meld.annotate_tone --split train --qwen-batch-size 14 --skip-original-audio --timing
 ```
 
 By default, Qwen processes one clip at a time. Increase `--qwen-batch-size` if you have GPU memory to spare. Failed batches retry one clip at a time. `--skip-original-audio` saves a second Flamingo pass that only adds debugging information. `--timing` prints elapsed time for each stage.
@@ -280,10 +294,10 @@ By default, Qwen processes one clip at a time. Increase `--qwen-batch-size` if y
 
 ### Combine several utterances in one recording
 
-[create_multispan_dataset.py](create_multispan_dataset.py) combines annotated clips, shifts their timestamps and assigns speaker numbers within each new recording. For MELD, pass the annotation debug file so two lines spoken by the same character get the same tag.
+The [multi-utterance builder](preprocessing/multispan/build.py) combines annotated clips, shifts their timestamps and assigns speaker numbers within each new recording. For MELD, pass the annotation debug file so two lines spoken by the same character get the same tag.
 
 ```bash
-python create_multispan_dataset.py \
+python -m preprocessing.multispan.build \
   --input MELD_GOLD_train_final_tone/meld_hybrid_pause_aware_audio_timeline.jsonl \
   --speaker-metadata MELD_GOLD_train_final_tone/meld_tone_annotation_debug.jsonl \
   --split train --mode overlap --output data/meld_multiple/train.jsonl
@@ -302,11 +316,11 @@ Use `data/meld_multiple/train.jsonl` as `jsonl_path` and `data/meld_multiple` as
 
 ### Inspect the acoustics of a single utterance
 
-To compare a tone description with the recording, run [extract_acoustic_features.py](extract_acoustic_features.py) on the single-utterance annotations. It measures pitch, loudness, rhythm, voice quality and spectral shape over the whole clip. The output is a separate analysis file. Training still uses the annotated JSONL.
+To compare a tone description with the recording, run [extract_acoustic_features.py](preprocessing/extract_acoustic_features.py) on the single-utterance annotations. It measures pitch, loudness, rhythm, voice quality and spectral shape over the whole clip. The output is a separate analysis file. Training still uses the annotated JSONL.
 
 ```bash
 python -m pip install praat-parselmouth scipy tqdm
-python extract_acoustic_features.py \
+python -m preprocessing.extract_acoustic_features \
   --input iemocap_final_Gold/iemocap_train_GOLD_tone.jsonl \
   --output data/iemocap_acoustics.jsonl
 ```
@@ -318,21 +332,21 @@ Add `--phonetic-alignment` for word and phone timestamps. This requires Montreal
 
 Depending on the corpus, the scripts use FFmpeg for media conversion, Silero VAD for speech detection, Whisper or WhisperX for transcription and alignment, Praat-Parselmouth for acoustic features, and Audio Flamingo and Qwen for annotation.
 
-[mer_dataset.py](mer_dataset.py) and [ravdess_dataset.py](ravdess_dataset.py) provide standalone dataset loaders. The MER loaders use pandas to read Track 1 labels. Video loading also needs Decord and torchvision.
+[mer_dataset.py](preprocessing/loaders/mer_dataset.py) and [ravdess_dataset.py](preprocessing/loaders/ravdess_dataset.py) provide standalone dataset loaders. The MER loaders use pandas to read Track 1 labels. Video loading also needs Decord and torchvision.
 
 To reserve IEMOCAP Session 05 for testing and normalize the labels in the test file, run these commands on a JSONL file containing all sessions.
 
 ```bash
-python split_iemocap.py data/iemocap.jsonl data/train.jsonl data/test.jsonl
-python normalize_emotion_labels.py data/test.jsonl data/test_normalized.jsonl
+python -m preprocessing.iemocap.split data/iemocap.jsonl data/train.jsonl data/test.jsonl
+python -m preprocessing.normalize_emotion_labels data/test.jsonl data/test_normalized.jsonl
 ```
 
-For test audio, [clean_iemocap_test_audio.py](clean_iemocap_test_audio.py) and [clean_meld_test_audio.py](clean_meld_test_audio.py) locate speech and write timestamped records. Run either with `--help` to see its input paths.
+The [IEMOCAP](preprocessing/iemocap/clean_test_audio.py) and [MELD](preprocessing/meld/clean_test_audio.py) test cleaners locate speech and write timestamped records. Run `python -m preprocessing.iemocap.clean_test_audio --help` or `python -m preprocessing.meld.clean_test_audio --help` to see the input paths.
 
-You can list several datasets in one manifest. If you also need a single JSONL file, [join_datasets.py](join_datasets.py) rewrites their `audio_path` values relative to a common directory.
+You can list several datasets in one manifest. If you also need a single JSONL file, [join_datasets.py](preprocessing/join_datasets.py) rewrites their `audio_path` values relative to a common directory.
 
 ```bash
-python join_datasets.py --manifest data/train.json --audio-root data \
+python -m preprocessing.join_datasets --manifest data/train.json --audio-root data \
   --output data/combined.jsonl --output-config data/combined.json
 ```
 
@@ -361,27 +375,27 @@ The default `OUTPUT_DIR` is `$WORK/checkpoints/<backbone>-<job-id>`. `WORK` defa
 To resume, point `CHECKPOINT` at a numbered checkpoint and keep the original model and training settings.
 
 ```bash
-CHECKPOINT=checkpoints/qwen2-audio-12345/checkpoint-1000 sbatch run_mtag_nvidia.sh
+CHECKPOINT=checkpoints/qwen2-audio-12345/checkpoint-1000 sbatch scripts/run_mtag_nvidia.sh
 ```
 
 ### Compare a saved adapter with the base model
 
-For Qwen2-Audio, run [evaluate_checkpoints.py](evaluate_checkpoints.py) on a GPU. Replace the example directory with your own.
+For Qwen2-Audio, run [checkpoints.py](evaluation/checkpoints.py) on a GPU. Replace the example directory with your own.
 
 ```bash
-python evaluate_checkpoints.py --checkpoints base checkpoints/qwen2-audio-12345 \
+python -m evaluation.checkpoints --checkpoints base checkpoints/qwen2-audio-12345 \
   --eval_config data/dev.json
 ```
 
 This evaluator has its own prompt for speech, timestamps, tone, and emotion. Pass `--system_prompt` and `--user_prompt` to reproduce the prompts from training. For Omni, use the validation results from the trainer.
 
-[evaluate_baselines.py](evaluate_baselines.py) compares emotion predictions across models. For structured answers and timing scores, edit [eval_audio_models_config.json](eval_audio_models_config.json) and run `python evaluate_audio_models.py --config eval_audio_models_config.json`.
+[baselines.py](evaluation/baselines.py) compares emotion predictions across models. For structured answers and timing scores, edit [eval_audio_models_config.json](configs/eval_audio_models_config.json) and run `python -m evaluation.audio_models --config configs/eval_audio_models_config.json`.
 
 ## GRPO
 
-You can continue training a Qwen2-Audio adapter with [Group Relative Policy Optimization](train_grpo.py). GRPO samples several answers for each recording, scores them, and learns from the differences within the group. Depending on the target, the scores cover format, timing, emotion, transcript accuracy, tone, and sentiment.
+You can continue training a Qwen2-Audio adapter with [Group Relative Policy Optimization](training/grpo/train.py). GRPO samples several answers for each recording, scores them, and learns from the differences within the group. Depending on the target, the scores cover format, timing, emotion, transcript accuracy, tone, and sentiment.
 
-1. Copy [grpo_lumi.yaml](grpo_lumi.yaml) to `grpo.yaml`. Set `model.sft_checkpoint_dir` and `model.processor_dir` to the final adapter and processor directories. They can both point to the same completed run.
+1. Copy [grpo_lumi.yaml](configs/grpo_lumi.yaml) to `configs/grpo.yaml`. Set `model.sft_checkpoint_dir` and `model.processor_dir` to the final adapter and processor directories. They can both point to the same completed run.
 2. Set `model.output_dir`, `data.train_config`, and `eval.config_path`. Replace `$WORK` in the paths or export it before starting the job.
 3. Match `sft.target_mode` to the adapter. GRPO defaults to `speech_emotion`. For the default M-TAG run, add the following top-level section to your copy.
 
@@ -395,7 +409,7 @@ If you used custom prompts, copy them into `sft.system_prompt` and `sft.user_pro
 Install `PyYAML` and, for tone scoring, `sentence-transformers`. Run the following on a GPU.
 
 ```bash
-python train_grpo.py --config grpo.yaml
+python train_grpo.py --config configs/grpo.yaml
 ```
 
 `training.num_generations_per_gpu` sets how many answers each GPU generates per clip. You need at least two answers across all GPUs. Adjust the weights under `rewards` to give more credit for the predictions you care about. With `kl.use_kl_penalty=true`, the trainer also loads a frozen reference model. `kl.beta` controls how strongly it penalizes changes from that model.
@@ -403,7 +417,7 @@ python train_grpo.py --config grpo.yaml
 <details>
 <summary>Optional LUMI launchers</summary>
 
-[run_mtag_lumi.sh](run_mtag_lumi.sh) and [run_grpo_lumi.sh](run_grpo_lumi.sh) are available for eight-GPU jobs on LUMI. Update the account, container and environment paths before submitting. The M-TAG launcher has its own prompts and loss schedule. Use `GRPO_CONFIG=grpo.yaml sbatch run_grpo_lumi.sh` to submit your GRPO configuration.
+[run_mtag_lumi.sh](scripts/run_mtag_lumi.sh) and [run_grpo_lumi.sh](scripts/run_grpo_lumi.sh) are available for eight-GPU jobs on LUMI. Update the account, container and environment paths before submitting. The M-TAG launcher has its own prompts and loss schedule. Use `GRPO_CONFIG=configs/grpo.yaml sbatch scripts/run_grpo_lumi.sh` to submit your GRPO configuration.
 
 </details>
 

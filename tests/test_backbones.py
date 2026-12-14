@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from emote.backbones import (
+from training.mtag.backbones import (
     audio_token_for,
     is_language_module,
     is_projector_parameter,
@@ -11,7 +11,7 @@ from emote.backbones import (
     resolve_backbone,
     text_rotary_tensor,
 )
-from emote.models import resolve_lora_target_modules
+from training.mtag.models import resolve_lora_target_modules
 
 
 @pytest.mark.parametrize('name,model_id', [
@@ -58,7 +58,7 @@ def test_multimodal_rotary_matches_transformers():
         apply_multimodal_rotary_pos_emb,
     )
 
-    from emote.trainer import WeightedSFTTrainer
+    from training.mtag.trainer import WeightedSFTTrainer
 
     q = torch.randn(2, 4, 5, 12)
     k = torch.randn(2, 2, 5, 12)
@@ -75,8 +75,8 @@ def test_multimodal_rotary_matches_transformers():
 
 def test_module_exports_and_default_configuration():
     import train_mtag as entry
-    from emote import training
-    from emote.compat import EXPORT_MODULES
+    from training.mtag import train as training
+    from training.mtag.compat import EXPORT_MODULES
 
     assert entry.main is training.main
     for name in EXPORT_MODULES:

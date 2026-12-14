@@ -7,21 +7,21 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-import clean_iemocap_test_audio
-from emote.alignment import (
+from preprocessing.common.alignment import (
     extract_word_intervals_from_alignment,
     get_speech_timestamps_silero,
     token_edit_operation_counts,
     tokenize_text,
 )
-from emote.preprocessing import find_vad_gaps_inside_span, load_wav_mono, write_wav
-from emote.tone import clean_tone_description
-from normalize_emotion_labels import fix_jsonl
+from preprocessing.common.io import find_vad_gaps_inside_span, load_wav_mono, write_wav
+from preprocessing.common.tone import clean_tone_description
+from preprocessing.iemocap import clean_test_audio as clean_iemocap_test_audio
+from preprocessing.normalize_emotion_labels import fix_jsonl
 
 
 def test_cleaner_paths_reach_dataset_builders(monkeypatch, tmp_path):
     pytest.importorskip("pandas")
-    import clean_meld_test_audio
+    from preprocessing.meld import clean_test_audio as clean_meld_test_audio
 
     cases = [
         (

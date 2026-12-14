@@ -4,12 +4,15 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from emote.grpo_objective import (
-    compute_group_advantages, grpo_token_loss, token_kl_from_logprobs, token_logprobs_and_mask,
+from preprocessing.iemocap.split import split
+from preprocessing.join_datasets import merge
+from shared.tracking import wandb_enabled
+from training.grpo.objective import (
+    compute_group_advantages,
+    grpo_token_loss,
+    token_kl_from_logprobs,
+    token_logprobs_and_mask,
 )
-from emote.tracking import wandb_enabled
-from join_datasets import merge
-from split_iemocap import split
 
 
 @pytest.mark.parametrize("key,mode,expected", [
@@ -72,10 +75,11 @@ def test_grpo_advantages_and_mask():
 
 def test_blank_key_skips_all_run_initializers(monkeypatch):
     import builtins
-    import evaluate_audio_models
-    import evaluate_baselines
-    import evaluate_checkpoints
-    import train_grpo
+
+    from evaluation import audio_models as evaluate_audio_models
+    from evaluation import baselines as evaluate_baselines
+    from evaluation import checkpoints as evaluate_checkpoints
+    from training.grpo import train as train_grpo
 
     monkeypatch.setenv("WANDB_API_KEY", "  ")
     original_import = builtins.__import__
@@ -94,3 +98,35 @@ def test_blank_key_skips_all_run_initializers(monkeypatch):
     assert evaluate_baselines.init_wandb(args, []) is None
     assert evaluate_checkpoints.init_wandb_run(args) is None
     assert attempted == []
+
+
+def test_bundled_configs_resolve_from_project_root(monkeypatch):
+    from pathlib import Path
+
+    import yaml
+
+    from evaluation import audio_models
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(root)
+    for key in ("CODE_DIR", "EVAL_CONFIG", "EVAL_RUN_CONFIG", "MODEL_EVAL_CONFIG"):
+        monkeypatch.delenv(key, raising=False)
+
+    config = Path(audio_models.discover_run_config())
+    assert config == root / "configs/eval_audio_models_config.json"
+    models = audio_models.resolve_runtime_paths(json.loads(config.read_text()))
+    grpo = yaml.safe_load((root / "configs/grpo_lumi.yaml").read_text())
+    assert Path(models["eval_config"]) == root / grpo["eval"]["config_path"]
+    for manifest in (grpo["data"]["train_config"], grpo["eval"]["config_path"]):
+        datasets = json.loads(Path(manifest).read_text())
+        assert datasets and all("jsonl_path" in row for row in datasets)
+
+
+def test_training_entry_points():
+    import train_grpo
+    import train_mtag
+    from training.grpo import train as grpo
+    from training.mtag import train as mtag
+
+    assert train_mtag.main is mtag.main
+    assert train_grpo.main is grpo.main

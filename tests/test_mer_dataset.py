@@ -7,7 +7,7 @@ import torch
 @pytest.fixture
 def mer(tmp_path):
     pytest.importorskip("pandas")
-    import mer_dataset
+    from preprocessing.loaders import mer_dataset
 
     (tmp_path / "track1_train_disdim.csv").write_text(
         "name,discrete\nfirst,Worried\nsecond,ANGRY\n"

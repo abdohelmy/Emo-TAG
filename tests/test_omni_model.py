@@ -1,9 +1,15 @@
 """CPU checks with a tiny random Thinker; no pretrained weights are downloaded."""
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
-from transformers import Qwen2_5OmniThinkerConfig, Qwen2_5OmniThinkerForConditionalGeneration
+from transformers import (
+    Qwen2_5OmniThinkerConfig,
+    Qwen2_5OmniThinkerForConditionalGeneration,
+)
 
-from emote.models import configure_multi_modal_projector_training, resolve_lora_target_modules
+from training.mtag.models import (
+    configure_multi_modal_projector_training,
+    resolve_lora_target_modules,
+)
 
 
 def tiny_omni():
@@ -70,7 +76,8 @@ def test_audio_lora_backward_and_checkpoint(tmp_path):
 
 def test_weighted_trainer_audio_masking(tmp_path):
     from transformers import TrainingArguments
-    from emote.trainer import WeightedSFTTrainer
+
+    from training.mtag.trainer import WeightedSFTTrainer
 
     model = tiny_omni()
     trainer = WeightedSFTTrainer(
@@ -100,6 +107,7 @@ def test_weighted_trainer_audio_masking(tmp_path):
 
 def test_load_thinker_from_full_omni_checkpoint(tmp_path):
     import json
+
     from safetensors.torch import save_file
 
     original = tiny_omni()
@@ -119,7 +127,8 @@ def test_load_thinker_from_full_omni_checkpoint(tmp_path):
 
 def test_training_loader_selects_omni_and_saves_projector(monkeypatch):
     from types import SimpleNamespace
-    from emote import models
+
+    from training.mtag import models
 
     class Tokenizer:
         pad_token = None

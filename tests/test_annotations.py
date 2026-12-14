@@ -1,10 +1,13 @@
 import pytest
 
-from emote.annotations import (
-    extract_emotions_from_text, extract_timestamp_spans, make_timestamp_tokens,
-    normalize_emotion_label, round_timestamp_half_up,
+from training.mtag.annotations import (
+    extract_emotions_from_text,
+    extract_timestamp_spans,
+    make_timestamp_tokens,
+    normalize_emotion_label,
+    round_timestamp_half_up,
 )
-from emote.collator import QwenAudioCollator
+from training.mtag.collator import QwenAudioCollator
 
 
 def test_multiple_spans_keep_order():

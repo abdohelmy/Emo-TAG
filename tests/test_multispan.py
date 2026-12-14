@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from create_multispan_dataset import main
-from emote.multispan.records import infer_speaker_identity
+from preprocessing.multispan.build import main
+from preprocessing.multispan.records import infer_speaker_identity
 
 
 def make_clips(root, labels, dataset="MELD"):

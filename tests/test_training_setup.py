@@ -4,11 +4,11 @@ from unittest.mock import Mock
 import pytest
 import torch
 
-import evaluate_checkpoints
-import train_grpo
-from emote import training
-from emote.grpo_checkpoint import load_training_state, save_checkpoint
-from emote.prompts import DEFAULT_PROMPTS
+from evaluation import checkpoints as evaluate_checkpoints
+from shared.prompts import DEFAULT_PROMPTS
+from training.grpo import train as train_grpo
+from training.grpo.checkpoint import load_training_state, save_checkpoint
+from training.mtag import train as training
 
 
 def test_checkpoint_selection(monkeypatch):
@@ -85,7 +85,7 @@ def test_grpo_cache_follows_job_and_rank(monkeypatch, tmp_path):
 
 
 def test_grpo_batch_overrides(tmp_path, monkeypatch):
-    from emote.grpo_runtime import _JOB_OVERRIDES, load_yaml_config
+    from training.grpo.runtime import _JOB_OVERRIDES, load_yaml_config
 
     for key in _JOB_OVERRIDES:
         monkeypatch.delenv(key, raising=False)
