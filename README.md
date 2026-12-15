@@ -2,7 +2,7 @@
 
 Abdelrahman Mohamed · Lars Kai Hansen · Zheng-Hua Tan
 
-[Paper](https://arxiv.org/abs/2609.32804) · [Project website](https://abdohelmy.github.io/Emo-TAG-Website/) · [Audio examples](https://abdohelmy.github.io/Emo-TAG-Website/#listen) · [Results](#results) · [Citation](#citation)
+[Paper](https://arxiv.org/abs/2609.32804) · [Project website](https://abdohelmy.github.io/projects/emo-tag/) · [Audio examples](https://abdohelmy.github.io/projects/emo-tag/#listen) · [Results](#results) · [Citation](#citation)
 
 This is the official implementation of **Emo-TAG**. For each utterance in a recording, the model marks when it starts and ends, transcribes the speaker’s words, and describes their tone and emotion. Here’s how it could annotate a short exchange.
 
@@ -20,7 +20,7 @@ The first pass trains the model to write the full answer. A second pass scores t
 
 ![M-TAG training objective showing full-sequence supervision and masked emotion and timestamp losses](docs/assets/mtag-objective.png)
 
-[Figure 1 and the training schedule](https://abdohelmy.github.io/Emo-TAG-Website/method.html#method)
+[Figure 1 and the training schedule](https://abdohelmy.github.io/projects/emo-tag/method.html#method)
 
 </details>
 
@@ -120,7 +120,7 @@ The examples above use the launcher defaults. If you run `python train_mtag.py` 
 
 ## Results
 
-The [project results](https://abdohelmy.github.io/Emo-TAG-Website/results.html#results) report the following averages over three runs. The [paper settings](docs/training.md#paper-settings) differ from the launcher defaults.
+The [project results](https://abdohelmy.github.io/projects/emo-tag/results.html#results) report the following averages over three runs. The [paper settings](docs/training.md#paper-settings) differ from the launcher defaults.
 
 | Benchmark | Metric | Emo-TAG | Best baseline in Table 2 |
 | --- | --- | ---: | ---: |
