@@ -2,7 +2,7 @@
 
 Abdelrahman Mohamed · Lars Kai Hansen · Zheng-Hua Tan
 
-[Paper](https://arxiv.org/abs/2609.32804) · [Project website](https://abdohelmy.github.io/projects/emo-tag/) · [Audio examples](https://abdohelmy.github.io/projects/emo-tag/#listen) · [Results](#results) · [Citation](#citation)
+[Paper](https://arxiv.org/abs/2609.32804) · [Project website](https://abdohelmy.github.io/projects/emo-tag/) · [Hugging Face checkpoints](#checkpoints) · [Audio examples](https://abdohelmy.github.io/projects/emo-tag/#listen) · [Results](#results) · [Citation](#citation)
 
 This is the official implementation of **Emo-TAG**. For each utterance in a recording, the model marks when it starts and ends, transcribes the speaker’s words, and describes their tone and emotion. Here’s how it could annotate a short exchange.
 
@@ -25,6 +25,16 @@ The first pass trains the model to write the full answer. A second pass scores t
 </details>
 
 [Quick start](#quick-start) · [Training recipes](#training-recipes) · [Run a saved adapter](docs/evaluation.md#predict-on-one-recording) · [Troubleshooting](docs/training.md#troubleshooting)
+
+## Checkpoints
+
+Choose a backbone to open its final Emo-TAG checkpoint on Hugging Face.
+
+- [Qwen2-Audio 7B](https://huggingface.co/abdohelmy/Emo-TAG-Qwen2-Audio-7B)
+- [Qwen2.5-Omni 3B](https://huggingface.co/abdohelmy/Emo-TAG-Qwen2.5-Omni-3B)
+- [Qwen2.5-Omni 7B](https://huggingface.co/abdohelmy/Emo-TAG-Qwen2.5-Omni-7B)
+
+Each repository includes a LoRA adapter, its processor, and an example for running inference on a WAV file. Use the processor that comes with the adapter to preserve the timestamp tokens.
 
 ## Quick start
 
